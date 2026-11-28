@@ -11,6 +11,12 @@ on:
         required: true
         default: false
         type: boolean
+      controlled_delivery_mode:
+        description: Owner-authorized private delivery testing; preserve existing settings, enable, or disable
+        type: choice
+        required: false
+        default: preserve
+        options: [preserve, enable, disable]
       configure_delivery_source_access:
         description: Initialize only missing private Delivery source Access bindings; existing bindings are never overwritten
         required: false
@@ -73,6 +79,7 @@ jobs:
           KOTA_CF_ACCESS_CLIENT_SECRET: ${{ secrets.KOTA_CF_ACCESS_CLIENT_SECRET }}
           KOTA_CF_ACCESS_SERVICE_TOKEN_ID: ${{ vars.KOTA_CF_ACCESS_SERVICE_TOKEN_ID }}
           KOTA_STAGING_OWNER_EMAIL: ${{ secrets.KOTA_STAGING_OWNER_EMAIL }}
+          CONTROLLED_DELIVERY_MODE: ${{ inputs.controlled_delivery_mode }}
           WRANGLER_SEND_METRICS: 'false'
         shell: bash
         run: |
@@ -83,11 +90,31 @@ jobs:
           trap 'rm -f "$SECRET_FILE"' EXIT
           export SECRET_FILE
           node -e 'require("node:fs").writeFileSync(process.env.SECRET_FILE,JSON.stringify({DATABASE_URL:process.env.KOTA_STAGING_DATABASE_URL,...(process.env.KOTA_ROUTING_API_KEY?.trim()?{KOTA_ROUTING_API_KEY:process.env.KOTA_ROUTING_API_KEY}:{})}),{mode:0o600})'
+          DELIVERY_FLAGS=()
+          case "$CONTROLLED_DELIVERY_MODE" in
+            enable|disable)
+              DELIVERY_VALUE=false
+              if [ "$CONTROLLED_DELIVERY_MODE" = enable ]; then DELIVERY_VALUE=true; fi
+              for name in KOTA_STAGING_ROUTING_APPROVED KOTA_STAGING_DELIVERY_PROOFS_ENABLED KOTA_DELIVERY_ORDER_SYNC_ENABLED KOTA_STAGING_DISPATCH_RECOVERY_ENABLED; do
+                DELIVERY_FLAGS+=(--var "$name:$DELIVERY_VALUE")
+              done ;;
+            preserve|"") ;;
+            *) exit 1 ;;
+          esac
           # Fixed target in versioned config. Existing protected Access and bindings are required.
-          (cd worker && npx --no-install wrangler deploy --keep-vars --var "KOTA_SOURCE_COMMIT:$GITHUB_SHA" --secrets-file "$SECRET_FILE")
+          (cd worker && npx --no-install wrangler deploy --keep-vars --var "KOTA_SOURCE_COMMIT:$GITHUB_SHA" --secrets-file "$SECRET_FILE" "${DELIVERY_FLAGS[@]}")
           rm -f "$SECRET_FILE"
           worker/node_modules/.bin/wrangler pages deploy dist-kota-private-qa --project-name kota-connect-neon-staging --branch feature/neon-only-cutover --commit-hash "$GITHUB_SHA"
           node worker/scripts/protected-deploy-preflight.mjs after
+          if [ "$CONTROLLED_DELIVERY_MODE" = enable ] || [ "$CONTROLLED_DELIVERY_MODE" = disable ]; then
+            node --input-type=module <<'JS'
+          import {stagingAccessFetch} from './worker/test/staging-access-fetch.mjs';
+          const response=await stagingAccessFetch(process.env)('https://kota-connect-api-dev.siboniisozulu.workers.dev/api/delivery-capabilities');
+          const result=await response.json();
+          if(response.status!==200||result.delivery_available!==(process.env.CONTROLLED_DELIVERY_MODE==='enable'))throw Error('Controlled delivery capability did not match requested mode');
+          console.log('PASS: private checkout delivery capability matches owner-authorized mode');
+          JS
+          fi
       - name: Initialize missing private Delivery source Access bindings only when approved
         if: ${{ inputs.configure_delivery_source_access }}
         env:
