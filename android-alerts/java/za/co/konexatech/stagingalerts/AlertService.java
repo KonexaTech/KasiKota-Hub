@@ -96,12 +96,12 @@ public class AlertService extends Service {
     return state;
   }
   private void poll() {
-    if(AlertState.visible)return;
     JSONObject state=AlertState.read(this);if(state==null){finish();return;}
     long epoch=AlertState.generation.get();if(state.optLong("generation")!=epoch)return;
     if(boundEpoch!=epoch){cachedToken="";cookieSnapshot="";tokenExpiry=0;boundEpoch=epoch;}
     // Bounded supervised pilot session; do not exhaust the shared free Worker quota.
     if(System.currentTimeMillis()-state.optLong("startedAt")>=1800000){finishIfCurrent(epoch);return;}
+    if(AlertState.visible)return;
     try{
       boolean guest="guest".equals(state.optString("mode")),terminal=false;
       String bearer;if(guest)bearer="Guest "+state.getString("guest");else{state=tokenIdentity(state);bearer="Bearer "+cachedToken;}
