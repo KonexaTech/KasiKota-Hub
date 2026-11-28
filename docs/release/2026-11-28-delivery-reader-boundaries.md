@@ -1,0 +1,9 @@
+# Delivery reader boundaries — no grant expansion
+
+Actual read-only staging queries reproduced SQLSTATE42501 when the dedicated kc_delivery_bridge role attempted to read kc_orders.test_order. This restriction is deliberate: the bridge receives only order columns needed for transfer/tracking and no customer contact columns. PIN authorization and scheduled retry selection incorrectly used that reader for the application-only test flag.
+
+User-facing proof authorization now uses the already-authenticated application connection to read its own order/test flag. Dedicated delivery lookup, dispatch, tracking, callbacks and all delivery writes retain the dedicated bridge; there is no fallback to application credentials for bridge operations.
+
+Scheduled recovery requires both explicit readers. Its bounded bridge query selects eligible quote/order IDs using existing grants. A separate application read authorizes only TEST-order IDs before dispatch. Missing/failed application authorization fails closed; non-test candidates never dispatch. Live staging execution of the revised bridge projection succeeded with zero eligible candidates. No remote migration or grant changes.
+
+Regression: actual restricted SQL fixture rejects test_order access through the bridge, selects only permitted TEST candidates through the split readers, denies application access to quote tables and refuses missing/failed readers. Independent PostgreSQL CI repeats it on disposable localhost only. A route test proves customer proof authorization never asks the bridge for the test flag. Existing signed/idempotent dispatch tests remain intact. Live proof/courier acceptance is still blocked by invited account access; flags stay off pending prerequisites. Rollback is code-only with delivery feature flags off; do not widen bridge grants to conceal a failure.

@@ -62,7 +62,7 @@ async function withDeliveryDb(env, callback) {
 export default {
   async scheduled(controller, env, ctx) {
     if(env.KOTA_STAGING_DISPATCH_RECOVERY_ENABLED!=="true"||env.KOTA_STAGING_ROUTING_APPROVED!=="true")return;
-    ctx.waitUntil(recoverPendingDispatches(env,withDeliveryDb).catch(error=>console.error("Staging dispatch recovery failed",{type:error?.name||"UnknownError"})));
+    ctx.waitUntil(recoverPendingDispatches(env,withDeliveryDb,withDb).catch(error=>console.error("Staging dispatch recovery failed",{type:error?.name||"UnknownError"})));
   },
   async fetch(request, env) {
     const origin = request.headers.get("origin");

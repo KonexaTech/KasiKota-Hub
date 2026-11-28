@@ -58,7 +58,7 @@ export async function neonApi(request,env,withDb,withDeliveryDb=withDb){
   if(method==="GET"&&path==="/api/owner/delivery-capabilities")return json({...deliveryCapabilities(env),verification_enabled:env.KOTA_STAGING_DELIVERY_PROOFS_ENABLED==="true"});
   const proofRoute=/^\/api\/(owner\/)?orders\/([0-9a-f-]{36})\/delivery-verification$/.exec(path);
   if(method==="POST"&&proofRoute&&uuid.test(proofRoute[2]))
-    return deliveryProof(request,env,withDeliveryDb,proofRoute[2].toLowerCase(),subject,proofRoute[1]?"collection":"handover");
+    return deliveryProof(request,env,withDb,proofRoute[2].toLowerCase(),subject,proofRoute[1]?"collection":"handover");
   const deliveryRoute=/^\/api\/(owner\/)?orders\/([0-9a-f-]{36})\/delivery$/.exec(path);
   if(deliveryRoute&&uuid.test(deliveryRoute[2])){
     if(method==="POST"&&deliveryRoute[1])return dispatchDelivery(env,withDeliveryDb,deliveryRoute[2].toLowerCase(),subject);

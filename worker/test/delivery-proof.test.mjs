@@ -54,3 +54,13 @@ test('guest route grants only the matching hashed customer a handover code and n
  assert.equal((await neonApi(request(),env,()=>assert.fail('Anonymous reached DB'))).status,401);
  assert.equal(calls,1);
 });
+
+test('guest proof authorization reads test_order only through the application connection, never the restricted bridge',async t=>{
+ const auth='Guest '+'ab'.repeat(32);
+ const req=new Request(base+'/api/orders/'+id+'/delivery-verification',{method:'POST',headers:{authorization:auth},body:'{}'});
+ const subject=await verifiedGuestSubject(req);let appReads=0;
+ t.mock.method(globalThis,'fetch',async()=>Response.json({pin:'123456',purpose:'handover',expires_in:900}));
+ const application=async(e,fn)=>{appReads++;return db({...row,customer_subject:subject})(e,fn);};
+ const deniedBridge=()=>assert.fail('Restricted bridge must not read the application-only test_order column');
+ assert.equal((await neonApi(req,env,application,deniedBridge)).status,200);assert.equal(appReads,1);
+});
