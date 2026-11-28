@@ -36,7 +36,9 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
       - name: Prepare Android web app
         run: node scripts/prepare-android.mjs
       - name: Add Android platform
