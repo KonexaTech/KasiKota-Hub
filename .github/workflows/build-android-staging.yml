@@ -56,6 +56,16 @@ jobs:
           ANDROID_STAGING_KEY_PASSWORD: ${{ secrets.ANDROID_STAGING_KEY_PASSWORD }}
           ANDROID_STAGING_CERT_SHA256: ${{ vars.ANDROID_STAGING_CERT_SHA256 }}
         run: node scripts/android-staging-signing.mjs android/app/build.gradle
+      - name: Remove unused Google Services template plugin
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          for filename in ('android/build.gradle','android/app/build.gradle'):
+              p=Path(filename)
+              if p.exists():
+                  lines=p.read_text().splitlines(keepends=True)
+                  p.write_text(''.join(line for line in lines if 'com.google.gms:google-services' not in line and "apply plugin: 'com.google.gms.google-services'" not in line))
+          PYCODE
       - name: Build debug APK
         env:
           ANDROID_STAGING_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/neon-only-cutover' && secrets.ANDROID_STAGING_KEYSTORE_BASE64 || '' }}
@@ -63,7 +73,14 @@ jobs:
           ANDROID_STAGING_KEY_ALIAS: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/neon-only-cutover' && secrets.ANDROID_STAGING_KEY_ALIAS || '' }}
           ANDROID_STAGING_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/neon-only-cutover' && secrets.ANDROID_STAGING_KEY_PASSWORD || '' }}
           ANDROID_STAGING_CERT_SHA256: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/neon-only-cutover' && vars.ANDROID_STAGING_CERT_SHA256 || '' }}
-        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+        run: |
+          cd android
+          chmod +x gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew assembleDebug --no-daemon --max-workers=2; then exit 0; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 45))
+          done
       - name: Verify pinned signer of generic staging APK
         run: |
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
