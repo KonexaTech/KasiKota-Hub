@@ -52,3 +52,11 @@ test('native installer is idempotent, preserves identity and requires review for
   writeFileSync(join(root,'app/build.gradle'),'applicationId "za.co.konexadelivery.production"');assert.throws(()=>install(root),/Private staging/);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('private plugin stays restricted to the canonical staging wrapper; legacy package identity is preserved',()=>{
+ const generic=readFileSync(new URL('../.github/workflows/build-android-staging.yml',import.meta.url),'utf8');
+ const canonical=readFileSync(new URL('../.github/workflows/build-neon-staging-apk.yml',import.meta.url),'utf8');
+ assert.doesNotMatch(generic,/node android-alerts\/install\.mjs android/);
+ assert.match(canonical,/node android-alerts\/install\.mjs android-staging\/android/);
+ assert.match(readFileSync(new URL('../capacitor.config.ts',import.meta.url),'utf8'),/za\.co\.kotaconnect\.app/);
+});
