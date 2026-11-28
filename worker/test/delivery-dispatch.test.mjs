@@ -74,3 +74,16 @@ test('recovery scans only approved staging COD orders without dispatch records, 
  let calls=0;const db=async(_env,fn)=>fn({query:async(sql)=>{calls++;for(const clause of ['s.approved','q.dispatch_ready','q.cash_on_delivery_approved','d.order_id IS NULL','LIMIT 3',"o.status='ready_for_collection'"])assert.ok(sql.includes(clause));return {rows:[]};}});
  assert.deepEqual(await recoverPendingDispatches({...env,KOTA_STAGING_ROUTING_APPROVED:'true',KOTA_STAGING_DISPATCH_RECOVERY_ENABLED:'true'},db,db),{attempted:0,accepted:0});assert.equal(calls,1);
 });
+test('dispatch diagnostics distinguish authentication, transport and bridge failures without exposing private bodies',async()=>{
+ const f=await deliveryFixture(),originalFetch=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>Response.json({error:'unauthorized',privateSecret:'must-never-appear'},{status:401});
+  let response=await dispatchDelivery(env,f.withDb,orderId,'owner');let body=await response.json();assert.equal(body.diagnostic,'upstream_http_401_unauthorized');assert(!JSON.stringify(body).includes('must-never-appear'));
+  globalThis.fetch=async()=>Response.json({error:'private-database-password'},{status:503});
+  body=await(await dispatchDelivery(env,f.withDb,orderId,'owner')).json();assert.equal(body.diagnostic,'upstream_http_503');assert(!JSON.stringify(body).includes('private-database-password'));
+  globalThis.fetch=async()=>new Response('x'.repeat(2048),{status:403,headers:{'content-type':'application/json'}});
+  body=await(await dispatchDelivery(env,f.withDb,orderId,'owner')).json();assert.equal(body.diagnostic,'upstream_http_403');
+  const unavailable=async()=>{throw Object.assign(Error('private connection string'),{code:'28P01'});};
+  body=await(await dispatchDelivery(env,unavailable,orderId,'owner')).json();assert.equal(body.diagnostic,'bridge_read_28p01');assert(!JSON.stringify(body).includes('private connection'));
+ }finally{globalThis.fetch=originalFetch;await f.close();}
+});

@@ -27,7 +27,7 @@ export async function verifyPrivateCourierSource({env,config,call}){
  for(const status of ['accepted','preparing'])expect(await call(statusPath,'owner','PATCH',{status,note:'TEST ONLY synthetic courier acceptance'}),200,status);
  const ready=expect(await call(statusPath,'owner','PATCH',{status:'ready_for_collection',approveCashOnDelivery:true,note:'TEST ONLY no real payment'}),200,'source dispatch');
  const linked=ready.delivery?.delivery;
- if(ready.dispatchAccepted!==true||!linked?.job_id||!['searching','assigned','ready'].includes(linked.status))throw Error('Courier acceptance signed API transfer was not accepted');
+ if(ready.dispatchAccepted!==true||!linked?.job_id||!['searching','assigned','ready'].includes(linked.status)){const diagnostic=ready.delivery?.diagnostic;throw Error('Courier acceptance signed API transfer was not accepted'+(/^[a-z0-9_]{1,80}$/.test(diagnostic||'')?': '+diagnostic:''));}
  const again=expect(await call(statusPath,'owner','PATCH',{status:'ready_for_collection',approveCashOnDelivery:true}),200,'dispatch replay');
  if(again.dispatchAccepted!==true||again.delivery?.delivery?.job_id!==linked.job_id)throw Error('Courier acceptance duplicated delivery');
  const tracked=expect(await call('/api/orders/'+first.id+'/delivery','customer'),200,'customer delivery tracking').delivery;
