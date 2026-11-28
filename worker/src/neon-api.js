@@ -215,6 +215,8 @@ export async function neonApi(request,env,withDb,withDeliveryDb=withDb){
       const ids=data.items.map(x=>x.itemId);if(new Set(ids).size!==ids.length)throw Error("ITEMS");
       const rows=(await db.query(destinationGps?"SELECT id,name,price_cents,weight_grams FROM kc_menu_items WHERE shop_id=$1 AND available=true AND id=ANY($2::uuid[]) FOR SHARE":"SELECT id,name,price_cents FROM kc_menu_items WHERE shop_id=$1 AND available=true AND id=ANY($2::uuid[])",[data.shopId,ids])).rows;
       if(rows.length!==ids.length)throw Error("ITEMS");
+      // Owner-approved estimate for controlled staging only; preserve configured weights.
+      if(destinationGps&&stagingGps&&env.KOTA_STAGING_DELIVERY_PROOFS_ENABLED==="true")for(const row of rows)if(row.weight_grams==null)row.weight_grams=500;
       const prices=new Map(rows.map(x=>[x.id,x]));let subtotal=0;for(const item of data.items)subtotal+=prices.get(item.itemId).price_cents*item.quantity;
       if(!Number.isSafeInteger(subtotal)||subtotal>100000000)throw Error("ITEMS");
       if(destinationGps&&data.items.some(item=>!Number.isSafeInteger(prices.get(item.itemId)?.weight_grams)||prices.get(item.itemId).weight_grams<1))throw Error("MISSING_WEIGHT");
