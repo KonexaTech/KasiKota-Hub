@@ -13,6 +13,6 @@ export async function deliveryHealth(request,env,fetcher=globalThis.fetch){
   }
   const text=await response.text();if(text.length>4096)return unavailable('invalid_response');const data=JSON.parse(text);
   if(data?.ok!==true||data.service!=='konexa-delivery'||data.payments_enabled!==false||data.driver_schema_ready!==true||data.auth_schema_ready!==true||data.status_schema_ready!==true||typeof data.sourceCommit!=='string'||!/^[a-f0-9]{40}$/.test(data.sourceCommit))return unavailable('invalid_readiness');
-  return Response.json({ok:true,delivery_source_commit:data.sourceCommit,payments_enabled:false},{headers:{'cache-control':'no-store'}});
+  return Response.json({ok:true,delivery_source_commit:data.sourceCommit,payments_enabled:false,...(typeof data.intake_enabled==='boolean'?{intake_enabled:data.intake_enabled}:{}),...(typeof data.kota_source_configured==='boolean'?{kota_source_configured:data.kota_source_configured}:{})},{headers:{'cache-control':'no-store'}});
  }catch{return unavailable('transport_or_invalid_response');}
 }

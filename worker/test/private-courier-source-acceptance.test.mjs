@@ -40,6 +40,7 @@ test('complete transport fixture keeps quotation, replay, transfer and authoriza
   const ok=data=>({status:200,data});
   if(method!=='GET')writes.push({path,principal,body});
   if(path==='/api/health')return ok({ok:true,backend:'neon',sourceCommit:config.sourceCommit});
+  if(path==='/api/admin/delivery-health')return ok({intake_enabled:true,kota_source_configured:true});
   if(path==='/api/delivery-capabilities')return ok({delivery_available:true});
   if(path==='/api/owner/shops')return ok({shops:[{id:'shop',name:'TEST Kota QA 123-1',approved:true,owner_subject:'owner'}]});
   if(path==='/api/owner/shops/shop/menu')return ok({items:[{id:'menu',name:'TEST Kota item 123-1',weight_grams:null,price_cents:100}]});
