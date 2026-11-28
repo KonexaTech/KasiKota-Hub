@@ -25,7 +25,9 @@ jobs:
           java-version: '21'
       - name: Install dependencies
         working-directory: android-staging
-        run: npm install --no-audit --no-fund
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
       - name: Generate Capacitor Android project
         working-directory: android-staging
         run: npm run build:android

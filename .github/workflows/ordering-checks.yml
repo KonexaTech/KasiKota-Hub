@@ -43,7 +43,9 @@ jobs:
           java-version: '21'
       - name: Install Android staging dependencies
         working-directory: android-staging
-        run: npm install --no-audit --no-fund
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
       - name: Generate Android project and sync Neon customer assets
         working-directory: android-staging
         run: npm run build:android
