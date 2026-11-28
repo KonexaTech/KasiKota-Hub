@@ -3,6 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(path,'utf8');
+test('preserve deployment cannot overwrite reviewed remote delivery controls with checked-in defaults',()=>{
+ const workflow=read('.github/workflows/deploy-kota-private-staging.yml');
+ const config=JSON.parse(read('worker/wrangler.jsonc'));
+ assert.match(workflow,/wrangler deploy --keep-vars/);
+ for(const flag of ['KOTA_STAGING_ROUTING_APPROVED','KOTA_STAGING_DELIVERY_PROOFS_ENABLED','KOTA_DELIVERY_ORDER_SYNC_ENABLED','KOTA_STAGING_DISPATCH_RECOVERY_ENABLED']){
+  assert.equal(Object.hasOwn(config.vars,flag),false,flag+' must be retained remotely in preserve mode');
+  assert(workflow.includes(flag),'Explicit authorized enable/disable must still control '+flag);
+ }
+ assert.match(workflow,/preserve\|""\) ;;\s*\n/);
+});
 test('staging candidate validation cannot publish an unprotected API',()=>{
  const workflow=read('.github/workflows/deploy-neon-staging.yml');
  assert.match(workflow,/^  workflow_dispatch:/m);
