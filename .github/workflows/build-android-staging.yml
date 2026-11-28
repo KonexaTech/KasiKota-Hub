@@ -43,6 +43,8 @@ jobs:
         run: npx cap add android
       - name: Build and sync Android web app
         run: npm run build:android
+      - name: Install private Android alert plugin
+        run: node android-alerts/install.mjs android
       - name: Declare foreground location access
         run: node android-staging/scripts/apply-location-permissions.mjs android/app/src/main/AndroidManifest.xml
       - name: Configure owner-pinned staging signing when supplied

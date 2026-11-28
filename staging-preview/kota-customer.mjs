@@ -1,3 +1,4 @@
+import {mountNativeAlerts} from "./native-alerts.mjs";
 import {mountDeliveryProof} from "./delivery-proof-control.mjs";
 import {captureDeliveryLocation} from "./delivery-location.mjs";
 import { findShops, quoteCents, areas } from "./shop-discovery.mjs";
@@ -104,6 +105,11 @@ function updateQuote(){
   $("deliveryAddressPanel").hidden=$("fulfillment").value!=="delivery";
   $("address").required=$("fulfillment").value==="delivery";
 }
+const nativeAlerts=mountNativeAlerts({after:$("trackingChecked"),context:async()=>{
+  const orderId=$("orderId").value.trim();
+  await api("/orders/"+encodeURIComponent(orderId));
+  return {mode:"guest",screen:"customer",orderId};
+}});
 const handoverProof=mountDeliveryProof({after:$("trackingChecked"),label:"Show delivery handover code",purpose:"handover",currentOrder:()=>$("orderId").value.trim(),request:id=>api("/orders/"+encodeURIComponent(id)+"/delivery-verification",{method:"POST",body:{}})});
 $("orderId").addEventListener("input",()=>handoverProof.update("",false));
 async function trackOrder(announce=true){
