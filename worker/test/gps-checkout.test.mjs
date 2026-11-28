@@ -48,6 +48,18 @@ test('restricted-role GPS checkout persists trusted R15/R10 snapshots, preserves
   assert.equal(routes,2);
   await f.db.query('UPDATE kc_orders SET dropoff_lat=NULL,dropoff_lon=NULL,delivery_location_saved_at=NULL WHERE id=$1',[created.order.id]);
   assert.equal((await send({...payload,deliveryLocation:{...payload.deliveryLocation,lat:0,lon:0}})).status,409,'missing historical coordinates are not zero-valued coordinates');
+  t.mock.restoreAll();
+  t.mock.method(globalThis,'fetch',async()=>Response.json({routes:[{summary:{distance:543.2}}]}));
+  await f.db.query('UPDATE kc_menu_items SET weight_grams=NULL WHERE id=$1',[menu]);
+  const fresh=()=>({...payload,requestId:randomUUID(),deliveryLocation:{...payload.deliveryLocation,capturedAt:Date.now()}});
+  assert.equal((await send(fresh())).status,409,'missing weight fails closed without staging proof flag');
+  env.KOTA_STAGING_DELIVERY_PROOFS_ENABLED='true';
+  const fallback=await send(fresh());assert.equal(fallback.status,201);
+  const fallbackOrder=(await fallback.json()).order;
+  assert.equal((await f.db.query('SELECT weight_grams FROM kc_pending_delivery_quotes WHERE order_id=$1',[fallbackOrder.id])).rows[0].weight_grams,1000);
+  assert.equal((await f.db.query('SELECT unit_weight_grams FROM kc_order_items WHERE order_id=$1',[fallbackOrder.id])).rows[0].unit_weight_grams,500);
+  env.KOTA_MAX_CYCLING_WEIGHT_G='5000';
+  assert.equal((await send({...fresh(),items:[{itemId:menu,quantity:11}]})).status,409);
   t.diagnostic('Actual handler/PostgreSQL fixture with restricted role; routing is synthetic, not a hosted provider or physical GPS result.');
  }finally{await f.db.query('ROLLBACK');await f.db.exec('RESET ROLE');await f.close();}
 });
