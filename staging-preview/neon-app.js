@@ -1,3 +1,4 @@
+import {mountNativeAlerts} from "./native-alerts.mjs";
 import {mountDeliveryProof} from "./delivery-proof-control.mjs";
 import {captureDeliveryLocation} from "./delivery-location.mjs";
 import { createAuthClient } from "https://esm.sh/@neon/auth@latest";
@@ -10,6 +11,10 @@ const API="";
 let requestId=null,menu=[],cart=[];
 let dashboardAccess=false;
 let adminShopRevision=0,clearAdminShopDecisions=()=>{};
+const nativeAlerts=mountNativeAlerts({after:$("unread"),context:async()=>{
+  if(!dashboardAccess)throw Error("Sign in first");
+  await api("/api/me");return {mode:"session",screen:role};
+}});
 let ownerOrders=[];
 let loadOwnerOrders=async()=>{};
 let clearOwnerProof=()=>{};
@@ -51,7 +56,7 @@ function clearAccountSecrets(){
 }
 async function confirmedSignOut(){
   clearAccountSecrets();showDashboardPanels(false);
-  try{await auth.signOut()}catch{}
+  try{await nativeAlerts.stop();await auth.signOut()}catch{}
   try{
     const response=await fetch(AUTH_URL+"/get-session",{credentials:"include",cache:"no-store",headers:{accept:"application/json"}});
     const session=await response.json();
@@ -115,6 +120,7 @@ $("signin").addEventListener("submit",e=>{
   if(submit){submit.disabled=true;submit.textContent="Signing in…";submit.setAttribute("aria-busy","true")}
   out("Signing in…");
   (async()=>{
+    await nativeAlerts.stop();
     const r=await auth.signIn.email({email:$("email").value,password:$("password").value});
     if(r.error)throw Error(r.error.message);
     if(!r.data)throw Error("Sign-in did not return an account");
@@ -131,12 +137,12 @@ $("signin").addEventListener("submit",e=>{
       out("Signed in. Your shop is approved.");
     }else if(role==="owner"){
       const identity=$("identity").textContent||"";
-      await auth.signOut();
+      await nativeAlerts.stop();await auth.signOut();
       await showIdentity();
       if(identity.startsWith("Owner access denied: administrator accounts"))throw Error("Administrator accounts cannot sign in to the shop-owner dashboard.");
       out("Your shop is awaiting administrator approval. You can sign in to the owner dashboard after approval.");
     }else if(role==="admin"&&!dashboardAccess){
-      await auth.signOut();
+      await nativeAlerts.stop();await auth.signOut();
       await showIdentity();
       throw Error("This account is not authorized as an administrator.");
     }else{
@@ -155,7 +161,7 @@ bind("verifyEmail",async()=>{
   if(!email||!otp)throw Error("Enter your email and verification code");
   const r=await auth.emailOtp.verifyEmail({email,otp});
   if(r.error)throw Error(r.error.message);
-  await auth.signOut();
+  await nativeAlerts.stop();await auth.signOut();
   await showIdentity();
   $("registrationStatus")&&($("registrationStatus").textContent="Email verified. Sign in with your password. Owner dashboard access still requires administrator approval.");
   out("Email verified. Please sign in with your password. Owner access remains subject to administrator approval.");
@@ -192,7 +198,7 @@ $("togglePasswordReset")?.addEventListener("click",()=>{
   $("togglePasswordReset").setAttribute("aria-expanded",String(expanded));
   if(expanded)$("forgotPassword").focus();
 });
-bind("signup",async()=>{const email=$("email").value;const r=await auth.signUp.email({email,password:$("password").value,name:email.split("@")[0]});if(r.error)throw Error(r.error.message);await showIdentity();out("Account created. Use the shop registration button on the customer page to submit a shop application.")});
+bind("signup",async()=>{const email=$("email").value;await nativeAlerts.stop();const r=await auth.signUp.email({email,password:$("password").value,name:email.split("@")[0]});if(r.error)throw Error(r.error.message);await showIdentity();out("Account created. Use the shop registration button on the customer page to submit a shop application.")});
 bind("signout",async()=>{await confirmedSignOut();out("Signed out")});
 function bind(id,fn){
   const el=$(id);if(!el)return;
