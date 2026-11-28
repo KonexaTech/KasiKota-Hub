@@ -1,3 +1,4 @@
+import {stagingSourceCredentials} from "./staging-source-credentials.js";
 // Server-only source order lookup for Konexa Delivery. OFF until reviewed
 // staging quote schema, private credentials, payment policy and role checks.
 // Never infer dispatch cost or payment from a customer's order request.
@@ -45,6 +46,7 @@ function authorizedQuote(row, now, stagingReady) {
 export async function deliveryOrderLookup(request, env, withDb, now = Date.now()) {
   const path = new URL(request.url).pathname;
   if (!path.startsWith("/internal/delivery/orders/")) return null;
+  try{env=stagingSourceCredentials(env);}catch{return json({error:"delivery_lookup_unavailable"},503);}
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
   if (new URL(request.url).search) return json({ error: "not_found" }, 404);
   if (env.DELIVERY_SOURCE_LOOKUP_ENABLED !== "true" ||

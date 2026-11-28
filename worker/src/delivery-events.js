@@ -1,3 +1,4 @@
+import {stagingSourceCredentials} from "./staging-source-credentials.js";
 // Server-to-server delivery callbacks; disabled until reviewed schema and secrets exist.
 const source='kota',prefix='kc';
 const states=['searching','assigned','ready','collected','enroute','delivered','cancelled','failed'];
@@ -6,6 +7,7 @@ const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control
 const hex=bytes=>[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
 export async function deliveryEvents(request,env,withDb){
  if(new URL(request.url).pathname!=='/internal/delivery/events')return null;
+ try{env=stagingSourceCredentials(env);}catch{return json({error:'Delivery callbacks unavailable'},503);}
  if(env.DELIVERY_CALLBACKS_ENABLED!=='true'||typeof env.DELIVERY_CALLBACK_SECRET!=='string'||new TextEncoder().encode(env.DELIVERY_CALLBACK_SECRET).length<32)return json({error:'Delivery callbacks unavailable'},503);
  if(request.method!=='POST')return json({error:'Method not allowed'},405);
  const timestamp=request.headers.get('x-konexa-delivery-timestamp'),signature=request.headers.get('x-konexa-delivery-signature');

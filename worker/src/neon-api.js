@@ -1,3 +1,4 @@
+import {stagingSourceCredentials} from "./staging-source-credentials.js";
 import { adminShopManagement } from "./admin-shop-management.js";
 import { deliveryProof } from "./delivery-proof.js";
 import { deliveryHealth } from "./delivery-health.js";
@@ -12,6 +13,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const statuses=["pending","accepted","preparing","ready_for_collection","out_for_delivery","completed","rejected","delayed"];
 const next={pending:["accepted","rejected","delayed"],accepted:["preparing","delayed","rejected"],preparing:["ready_for_collection","out_for_delivery","delayed"],delayed:["accepted","rejected"],ready_for_collection:["completed"],out_for_delivery:["completed"]};
 function privateDeliveryAvailable(env,url){
+  try{env=stagingSourceCredentials(env);}catch{return false;}
   return env.NEON_ONLY_MODE==="true"&&url.hostname==="kota-connect-api-dev.siboniisozulu.workers.dev"&&env.KOTA_STAGING_ROUTING_APPROVED==="true"&&env.KOTA_STAGING_DELIVERY_PROOFS_ENABLED==="true"&&env.KOTA_DELIVERY_ORDER_SYNC_ENABLED==="true"&&env.KOTA_STAGING_DISPATCH_RECOVERY_ENABLED==="true"&&env.DELIVERY_CALLBACKS_ENABLED==="true"&&typeof env.KOTA_ROUTING_API_KEY==="string"&&Boolean(env.KOTA_ROUTING_API_KEY.trim())&&typeof env.DELIVERY_CALLBACK_SECRET==="string"&&new TextEncoder().encode(env.DELIVERY_CALLBACK_SECRET).length>=32&&deliveryCapabilities(env).dispatch_enabled;
 }
 async function readBody(request){try{return await request.json()}catch{return null}}

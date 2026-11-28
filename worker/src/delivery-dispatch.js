@@ -1,3 +1,4 @@
+import {stagingSourceCredentials} from "./staging-source-credentials.js";
 import {eligibleDeliverySnapshot} from './delivery-source-orders.js';
 import { deliveryDatabaseConnectionString } from './deliveryDb.mjs';
 const prefix='kc',source='kota',path='/v1/delivery/jobs';
@@ -6,6 +7,7 @@ const states=['searching','assigned','ready','collected','enroute','delivered','
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const hex=value=>[...new Uint8Array(value)].map(x=>x.toString(16).padStart(2,'0')).join('');
 function config(env){
+ try{env=stagingSourceCredentials(env);}catch{return null;}
  if(env.DELIVERY_DISPATCH_ENABLED!=='true'||env.DELIVERY_SOURCE_LOOKUP_ENABLED!=='true'||typeof env.DELIVERY_LOOKUP_TOKEN!=='string'||new TextEncoder().encode(env.DELIVERY_LOOKUP_TOKEN).length<32||typeof env.DELIVERY_INTAKE_SECRET!=='string'||new TextEncoder().encode(env.DELIVERY_INTAKE_SECRET).length<32||typeof env.DELIVERY_CF_ACCESS_CLIENT_ID!=='string'||!env.DELIVERY_CF_ACCESS_CLIENT_ID||typeof env.DELIVERY_CF_ACCESS_CLIENT_SECRET!=='string'||!env.DELIVERY_CF_ACCESS_CLIENT_SECRET)return null;
  try{const url=new URL(env.DELIVERY_SERVICE_URL);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/')return null;return url.origin;}catch{return null;}
 }
@@ -27,6 +29,7 @@ async function upstreamDiagnostic(response){
  return diagnostic;
 }
 export async function dispatchDelivery(env,withDb,id,subject){
+ try{env=stagingSourceCredentials(env);}catch{return json({error:'Delivery dispatch unavailable',diagnostic:'private_source_configuration'},503);}
  let stage='bridge_read';
  const origin=config(env);if(!origin)return json({error:'Delivery dispatch unavailable'},503);
  try{
