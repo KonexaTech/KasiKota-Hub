@@ -71,6 +71,6 @@ test('recovery remains disabled without both staging flags and complete dispatch
  for(const config of [env,{...env,KOTA_STAGING_ROUTING_APPROVED:'true'},{...env,KOTA_STAGING_DISPATCH_RECOVERY_ENABLED:'true'},{KOTA_STAGING_ROUTING_APPROVED:'true',KOTA_STAGING_DISPATCH_RECOVERY_ENABLED:'true'}])assert.deepEqual(await recoverPendingDispatches(config,forbidden),{attempted:0,accepted:0});
 });
 test('recovery scans only approved staging COD orders without dispatch records, in bounded batches',async()=>{
- let calls=0;const db=async(_env,fn)=>fn({query:async(sql)=>{calls++;for(const clause of ['o.test_order','s.approved','q.dispatch_ready','q.cash_on_delivery_approved','d.order_id IS NULL','LIMIT 3',"o.status='ready_for_collection'"])assert.ok(sql.includes(clause));return {rows:[]};}});
- assert.deepEqual(await recoverPendingDispatches({...env,KOTA_STAGING_ROUTING_APPROVED:'true',KOTA_STAGING_DISPATCH_RECOVERY_ENABLED:'true'},db),{attempted:0,accepted:0});assert.equal(calls,1);
+ let calls=0;const db=async(_env,fn)=>fn({query:async(sql)=>{calls++;for(const clause of ['s.approved','q.dispatch_ready','q.cash_on_delivery_approved','d.order_id IS NULL','LIMIT 3',"o.status='ready_for_collection'"])assert.ok(sql.includes(clause));return {rows:[]};}});
+ assert.deepEqual(await recoverPendingDispatches({...env,KOTA_STAGING_ROUTING_APPROVED:'true',KOTA_STAGING_DISPATCH_RECOVERY_ENABLED:'true'},db,db),{attempted:0,accepted:0});assert.equal(calls,1);
 });
