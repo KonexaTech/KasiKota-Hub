@@ -6,9 +6,15 @@ import {neonApi} from '../src/neon-api.js';
 import {verifiedGuestSubject} from '../src/guest-auth.js';
 const base='https://kota-connect-api-dev.siboniisozulu.workers.dev',id='11111111-1111-4111-8111-111111111111';
 const env={NEON_ONLY_MODE:'true',KOTA_STAGING_DELIVERY_PROOFS_ENABLED:'true',DELIVERY_DISPATCH_ENABLED:'true',DELIVERY_SERVICE_URL:'https://konexa-delivery-private-staging.pages.dev',DELIVERY_INTAKE_SECRET:'fixture-only-'.repeat(4),DELIVERY_CF_ACCESS_CLIENT_ID:'fixture-id',DELIVERY_CF_ACCESS_CLIENT_SECRET:'fixture-secret'};
-const row={customer_subject:'fixture-customer',owner_subject:'fixture-owner',test_order:true,approved:true,fulfillment_type:'delivery',status:'ready_for_collection'};
+const row={customer_subject:'fixture-customer',owner_subject:'fixture-owner',test_order:true,approved:true,fulfillment_type:'delivery',status:'out_for_delivery'};
 const request=(body='{}',origin=base)=>new Request(origin+'/api/orders/'+id+'/delivery-verification',{method:'POST',body,headers:{'content-type':'application/json'}});
 const db=value=>async(_,fn)=>fn({query:async(sql,args)=>{assert(sql.startsWith('SELECT'));assert.deepEqual(args,[id]);return {rows:value?[value]:[]};}});
+test('handover before driver collection is rejected locally even when the upstream proof service is unavailable',async t=>{
+ t.mock.method(globalThis,'fetch',()=>assert.fail('Premature handover must not reach Delivery'));
+ const result=await deliveryProof(request(),env,db({...row,status:'ready_for_collection'}),id,'fixture-customer','handover');
+ assert.equal(result.status,409);
+ assert.deepEqual(await result.json(),{error:'Order has not been collected for delivery'});
+});
 test('merchant/customer proof is authorized from the actual order and only fixed signed fields leave the Worker',async t=>{
  let calls=0;
  t.mock.method(globalThis,'fetch',async(url,init)=>{

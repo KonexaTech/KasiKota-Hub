@@ -14,6 +14,7 @@ export async function deliveryProof(request,env,withDb,id,subject,purpose){
   const row=await withDb(env,async db=>(await db.query('SELECT o.customer_subject,o.test_order,o.fulfillment_type,o.status,s.owner_subject,s.approved FROM kc_orders o JOIN kc_shops s ON s.id=o.shop_id WHERE o.id=$1',[id])).rows[0]);
   if(!row||(purpose==='collection'?row.owner_subject:row.customer_subject)!==subject)return json({error:'Order not found'},404);
   if(row.test_order!==true||row.approved!==true||row.fulfillment_type!=='delivery'||!['ready_for_collection','out_for_delivery'].includes(row.status))return json({error:'Order is not ready for delivery verification'},409);
+  if(purpose==='handover'&&row.status!=='out_for_delivery')return json({error:'Order has not been collected for delivery'},409);
   const content=JSON.stringify({version:1,source_order_id:id,purpose}),timestamp=String(Math.floor(Date.now()/1000)),encode=x=>new TextEncoder().encode(x);
   const digest=hex(await crypto.subtle.digest('SHA-256',encode(content)));
   const canonical=['konexa-delivery-proof-v1','POST',path,'kota',timestamp,digest].join('\n');
