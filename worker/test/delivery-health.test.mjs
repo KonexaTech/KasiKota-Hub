@@ -9,7 +9,7 @@ test('staging health uses only the existing pinned service identity, never user 
  const {privateKey,publicKey}=await generateKeyPair('EdDSA'),issuer='https://delivery-health.example.test';
  const jwk={...await exportJWK(publicKey),kid:'delivery-health',alg:'EdDSA'};
  const token=await new SignJWT({}).setProtectedHeader({alg:'EdDSA',kid:jwk.kid}).setSubject('fixture-admin').setIssuer(issuer).setIssuedAt().setExpirationTime('5m').sign(privateKey);
- let admin=true,account=true,calls=0,upstream=()=>Response.json({...ready,secret:'fixture-never-return',users:['private']});
+ let admin=true,account=true,calls=0,upstream=()=>Response.json({...ready,intake_enabled:true,kota_source_configured:false,secret:'fixture-never-return',users:['private']});
  t.mock.method(globalThis,'fetch',async(url,init)=>{
   if(String(url)===issuer+'/.well-known/jwks.json')return Response.json({keys:[jwk]});
   calls++;assert.equal(String(url),target+'/v1/health');assert.equal(init.method,'GET');assert.equal(init.redirect,'manual');assert(init.signal);
@@ -19,7 +19,7 @@ test('staging health uses only the existing pinned service identity, never user 
  const env={NEON_ONLY_MODE:'true',NEON_AUTH_URL:issuer,DELIVERY_SERVICE_URL:target,DELIVERY_CF_ACCESS_CLIENT_ID:'fixture-client',DELIVERY_CF_ACCESS_CLIENT_SECRET:'fixture-secret'};
  const db={query:async(sql)=>{assert(sql.startsWith('SELECT'),'Probe must not write');if(sql.includes('neon_auth.'))return {rows:account?[{email_verified:true,banned:false}]:[]};if(sql.includes('kc_admins'))return {rows:admin?[{}]:[],rowCount:admin?1:0};throw Error('Unexpected query');}};
  const run=(e=env,authorization='Bearer '+token,url=origin)=>neonApi(new Request(url+'/api/admin/delivery-health',{headers:{authorization,cookie:'private-session'}}),e,(_,fn)=>fn(db));
- const r=await run();assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,delivery_source_commit:ready.sourceCommit,payments_enabled:false});assert.equal(calls,1);
+ const r=await run();assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,delivery_source_commit:ready.sourceCommit,payments_enabled:false,intake_enabled:true,kota_source_configured:false});assert.equal(calls,1);
  admin=false;assert.equal((await run()).status,403);admin=true;account=false;assert.equal((await run()).status,403);account=true;
  assert.equal((await run(env,'')).status,401);assert.equal((await run(env,'Guest '+'ab'.repeat(32))).status,401);assert.equal(calls,1,'unauthorized callers never reach Delivery');
  for(const patch of [{NEON_ONLY_MODE:'false'},{DELIVERY_SERVICE_URL:'https://evil.example'},{DELIVERY_SERVICE_URL:target+'/other'},{DELIVERY_CF_ACCESS_CLIENT_SECRET:''}])assert.equal((await run({...env,...patch})).status,503);

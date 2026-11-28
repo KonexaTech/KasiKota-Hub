@@ -1,0 +1,11 @@
+# Additive paired staging integration credentials
+
+Live run46186556966 reached Delivery and returned upstream_http_503_integration_not_configured. Actual quote/COD persistence and protected service health passed; source intake is a confirmed failure until the paired configuration is activated and retested.
+
+Add an optional KOTA_STAGING_SOURCE_CREDENTIALS secret to each existing private application. The Worker accepts only {hmac,lookupToken}, with distinct strong ASCII values, NEON_ONLY_MODE=true and its exact reviewed Neon staging host. Delivery accepts only {hmacKeyBase64,lookupToken}, exact staging environment/origin/Neon host and the existing separately bound private source Access identity. URLs are fixed to the existing Kota staging API. The shared signing key is UTF8 in the Worker and base64 of those exact bytes in Delivery, including callback signing; the separate lookup bearer is matched exactly. No new authentication mechanism or weaker signature is introduced.
+
+Absent bindings preserve existing behavior. Malformed/foreign overrides fail closed. Existing opaque secrets are not overwritten or read; other marketplace source objects are preserved. This allows reviewed matched private preparation even when the old aggregate secret cannot be read back. Private health gains two boolean diagnostics (intake_enabled,kota_source_configured), never keys or account data. Actual transfer success is still required.
+
+Activation after green reviewed private-branch CI only: verify pinned source commits/resources and no active Kota jobs; generate a strong distinct signing/lookup pair inside the private management tool without logging values; add only the two new secret bindings. Preserve every existing binding and Access policy. No production database, migration, data record, payment or paid resource changes. Do not replace owner-held Android signing keys.
+
+Rollback before active deliveries: remove only these newly added bindings to restore untouched original settings. Inspect pending jobs/callbacks before rollback; never delete delivery records or suppress verification. A partial binding update must be completed with the same pair or rolled back safely before regeneration. Document the failed old configuration separately and test exact new sources against actual staging APIs.

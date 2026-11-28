@@ -12,6 +12,8 @@ export async function verifyPrivateCourierSource({env,config,call}){
  if(!shop||shop.name!=='TEST Kota QA '+marker||shop.approved!==true||shop.owner_subject!==undefined&&shop.owner_subject!==config.ownerSubject)throw Error('Courier acceptance refuses an existing or foreign shop');
  const items=expect(await call('/api/owner/shops/'+config.shopId+'/menu','owner'),200,'fresh menu').items;
  if(!Array.isArray(items)||items.length!==1||items[0].id!==config.menuItemId||items[0].name!=='TEST Kota item '+marker||items[0].weight_grams!=null||items[0].price_cents!==100)throw Error('Courier acceptance requires the untouched fresh TEST menu');
+ const receiver=expect(await call('/api/admin/delivery-health','admin'),200,'receiver readiness');
+ if(receiver.intake_enabled!==true||receiver.kota_source_configured!==true)throw Error('Courier receiver readiness failed: intake_enabled='+String(receiver.intake_enabled)+', kota_source_configured='+String(receiver.kota_source_configured));
  const location=(lat,lon)=>({lat,lon,accuracyM:5,capturedAt:Date.now()});
  expect(await call('/api/owner/shops/'+config.shopId+'/pickup-location','owner','PATCH',location(-27.75,29.93)),200,'synthetic fixture pickup');
  const payload=()=>({requestId:randomUUID(),shopId:config.shopId,items:[{itemId:config.menuItemId,quantity:2}],customerName:'TEST synthetic courier '+marker,customerPhone:'0000000000',area:'Newcastle CBD',deliveryAddress:'TEST ONLY synthetic route; no real delivery',fulfillmentType:'delivery',paymentMethod:'cash_on_delivery',deliveryLocation:location(-27.76,29.94),feeCents:0,packageWeightGrams:1});

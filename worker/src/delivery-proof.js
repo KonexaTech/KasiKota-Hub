@@ -1,8 +1,10 @@
+import {stagingSourceCredentials} from "./staging-source-credentials.js";
 // Private staging only. Browser identity is checked locally, never forwarded to Delivery.
 const origin='https://konexa-delivery-private-staging.pages.dev',path='/v1/delivery/source-verification';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 export async function deliveryProof(request,env,withDb,id,subject,purpose){
+ try{env=stagingSourceCredentials(env);}catch{return json({error:'Delivery verification unavailable'},503);}
  if(env.NEON_ONLY_MODE!=='true'||new URL(request.url).origin!=='https://kota-connect-api-dev.siboniisozulu.workers.dev'||env.KOTA_STAGING_DELIVERY_PROOFS_ENABLED!=='true'||env.DELIVERY_DISPATCH_ENABLED!=='true'||env.DELIVERY_SERVICE_URL!==origin||
     ![env.DELIVERY_INTAKE_SECRET,env.DELIVERY_CF_ACCESS_CLIENT_ID,env.DELIVERY_CF_ACCESS_CLIENT_SECRET].every(x=>typeof x==='string'&&x.trim())||new TextEncoder().encode(env.DELIVERY_INTAKE_SECRET).length<32)return json({error:'Delivery verification unavailable'},503);
  if(!['collection','handover'].includes(purpose))return json({error:'Invalid verification request'},400);
