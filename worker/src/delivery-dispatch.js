@@ -16,19 +16,35 @@ async function participant(db,id,subject,ownerOnly){
 }
 async function tracking(db,id){const row=(await db.query('SELECT COALESCE(s.job_id,d.job_id) AS job_id,COALESCE(s.status,d.intake_status) AS status,s.occurred_at FROM '+prefix+'_orders o LEFT JOIN '+prefix+'_delivery_dispatches d ON d.order_id=o.id LEFT JOIN '+prefix+'_delivery_state s ON s.order_id=o.id WHERE o.id=$1',[id])).rows[0];return {job_id:row?.job_id||null,status:row?.status||'not_requested',occurred_at:row?.occurred_at||null,queued:row?.status==='searching',message:row?.status==='searching'?'Queued: no courier assignment confirmed.':null};}
 export async function deliveryTracking(env,withDb,id,subject){try{return await withDb(env,async db=>await participant(db,id,subject,false)?json({delivery:await tracking(db,id)}):json({error:'Order not found'},404));}catch{return json({error:'Delivery tracking unavailable'},503);}}
+async function upstreamDiagnostic(response){
+ let diagnostic='upstream_http_'+response.status;
+ const allowed=new Set(['unauthorized','integration_not_configured','temporarily_unavailable','order_not_eligible','invalid_order_snapshot','invalid_source_config','forbidden']);
+ if(!response.headers.get('content-type')?.includes('application/json')||!response.body)return diagnostic;
+ const reader=response.body.getReader();let bytes=new Uint8Array();
+ try{while(true){const part=await reader.read();if(part.done)break;if(bytes.length+part.value.length>1024){await reader.cancel();return diagnostic;}const next=new Uint8Array(bytes.length+part.value.length);next.set(bytes);next.set(part.value,bytes.length);bytes=next;}
+  const code=JSON.parse(new TextDecoder().decode(bytes))?.error;if(allowed.has(code))diagnostic+='_'+code;
+ }catch{}finally{reader.releaseLock();}
+ return diagnostic;
+}
 export async function dispatchDelivery(env,withDb,id,subject){
+ let stage='bridge_read';
  const origin=config(env);if(!origin)return json({error:'Delivery dispatch unavailable'},503);
  try{
  const existing=await withDb(env,async db=>{if(!await participant(db,id,subject,true))return {denied:true};const row=(await db.query('SELECT job_id FROM '+prefix+'_delivery_dispatches WHERE order_id=$1',[id])).rows[0];return row?{delivery:await tracking(db,id)}:null;});
  if(existing?.denied)return json({error:'Order not found'},404);if(existing?.delivery)return json(existing);
+ stage='eligibility';
  const eligible=await eligibleDeliverySnapshot(env,withDb,id);if(!eligible.ok)return eligible;
+ stage='signing';
  const body=JSON.stringify({version:1,source_order_id:id}),timestamp=String(Math.floor(Date.now()/1000)),encode=x=>new TextEncoder().encode(x);
  const digest=hex(await crypto.subtle.digest('SHA-256',encode(body))),canonical=['konexa-delivery-v1','POST',path,source,timestamp,digest].join('\n');
  const key=await crypto.subtle.importKey('raw',encode(env.DELIVERY_INTAKE_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  const signature='v1='+hex(await crypto.subtle.sign('HMAC',key,encode(canonical)));
+ stage='upstream_request';
  const response=await fetch(origin+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{'content-type':'application/json','x-konexa-source':source,'x-konexa-timestamp':timestamp,'x-konexa-signature':signature,'CF-Access-Client-Id':env.DELIVERY_CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.DELIVERY_CF_ACCESS_CLIENT_SECRET},body});
- if(![200,201].includes(response.status))return json({error:response.status===409?'Delivery source conflict; review required':'Delivery service unavailable; retry safely'},response.status===409?409:503);
+ if(![200,201].includes(response.status))return json({error:response.status===409?'Delivery source conflict; review required':'Delivery service unavailable; retry safely',diagnostic:await upstreamDiagnostic(response)},response.status===409?409:503);
+ stage='acknowledgement';
  const result=await response.json();if(typeof result?.job_id!=='string'||!uuid.test(result.job_id)||!states.includes(result.status))return json({error:'Invalid delivery acknowledgement; retry safely'},502);
+ stage='bridge_persistence';
  return await withDb(env,async db=>{await db.query('BEGIN');try{
   // Serialize delivery writes without granting UPDATE on source orders or locking customer rows.
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',[id]);
@@ -43,7 +59,7 @@ export async function dispatchDelivery(env,withDb,id,subject){
   }
   const delivery=await tracking(db,id);await db.query('COMMIT');return json({delivery},pinned?200:201);
  }catch(error){await db.query('ROLLBACK');throw error;}});
- }catch{return json({error:'Delivery dispatch unavailable; retry safely'},503);}
+ }catch(error){const code=['28P01','42501','3D000','ECONNREFUSED','ETIMEDOUT','ENOTFOUND'].includes(error?.code)?'_'+error.code.toLowerCase():'';return json({error:'Delivery dispatch unavailable; retry safely',diagnostic:stage+code},503);}
 }
 
 // Bounded staging-only recovery; every attempt rechecks eligibility and owner binding.
