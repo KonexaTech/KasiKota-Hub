@@ -180,3 +180,10 @@ expect(await call("/api/orders/"+rejectedId,"customer"),403,"other guest rejecte
 for(const route of ["/api/owner/orders","/api/admin/orders"])
  expect(await call(route,null),401,"anonymous "+route);
 console.log("PASS: REAL_DEV_INTEGRATION signed owner/admin authentication, guest ordering, idempotency, strict role isolation, order statuses, customer tracking, notifications, admin oversight, secure commission estimates, rejection flow and paused collection");
+
+if(process.env.KOTA_TEST_VERIFY_COURIER_INTAKE==="true"){
+ env.owner=await signedJwt(required.ownerEmail,required.ownerPassword,"owner courier acceptance");
+ const {verifyPrivateCourierSource}=await import('./private-courier-source-acceptance.mjs');
+ const evidence=await verifyPrivateCourierSource({env:process.env,config:fixtureConfig,call});
+ console.log('PASS: LIVE_COURIER_SOURCE '+JSON.stringify(evidence));
+}

@@ -1,0 +1,9 @@
+# Actual courier-source staging acceptance
+
+The existing protected role workflow now offers verify_courier_intake (default false). It requires this run's create_fresh_test_shop, owner-approved TEST writes, exact source and existing private credentials. It reuses actual verified guest/owner sessions. No additional credentials or remote migrations are introduced.
+
+The runner modifies only a shop/menu whose IDs, owner, exact TEST run marker, price and untouched weight match the newly prepared fixture. It sets explicitly synthetic coordinates, never an existing merchant location. It checks invalid/stale GPS denial, actual provider-backed R15 quotation, server fallback weight input, idempotent checkout, cross-guest isolation, owner preparation/COD approval, signed API transfer, stable delivery job identity, tracking, forbidden owner completion/transit and premature/foreign handover requests. A second synthetic order uses a configured750g item so database evidence can distinguish1000g fallback and1500g configured aggregate weights for quantity2.
+
+A pass proves these actual staging API observations only. SQL evidence must independently confirm saved weight/distance/accounting snapshots. Synthetic coordinates do not establish physical GPS accuracy. This test does not fabricate driver sessions or complete a delivery/PIN/earnings ledger. Those remain pending actual authorized driver and physical observations. No real payments/payouts or existing records are modified/deleted.
+
+Five transport/security tests validate runner targeting and protection of existing records; they are simulations. The optional live run uses the actual isolated APIs and is reported separately. Rollback removes the optional workflow step/runner; preserve labelled test records for evidence and never truncate data.
