@@ -34,6 +34,7 @@ export async function verifyPrivateCourierSource({env,config,call}){
  if(again.dispatchAccepted!==true||again.delivery?.delivery?.job_id!==linked.job_id)throw Error('Courier acceptance duplicated delivery');
  const tracked=expect(await call('/api/orders/'+first.id+'/delivery','customer'),200,'customer delivery tracking').delivery;
  if(tracked?.job_id!==linked.job_id)throw Error('Courier acceptance tracking link mismatch');
+ if(tracked.status==='searching'&&tracked.location!==null)throw Error('Courier acceptance exposed location before collection');
  expect(await call('/api/orders/'+first.id+'/delivery','otherCustomer'),404,'other guest tracking isolation');
  for(const status of ['out_for_delivery','completed'])expect(await call(statusPath,'owner','PATCH',{status}),409,'owner cannot forge '+status);
  expect(await call('/api/orders/'+first.id+'/delivery-verification','otherCustomer','POST',{}),404,'other guest PIN isolation');

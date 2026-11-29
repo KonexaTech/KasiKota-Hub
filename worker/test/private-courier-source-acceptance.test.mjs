@@ -52,7 +52,7 @@ test('complete transport fixture keeps quotation, replay, transfer and authoriza
   }
   if(path==='/api/orders/first'&&principal==='otherCustomer')return {status:403,data:{}};
   if(path==='/api/owner/orders/first/status')return ['completed','out_for_delivery'].includes(body.status)?{status:409,data:{}}:ok({ok:true,dispatchAccepted:true,delivery:{delivery:{job_id:'job',status:'searching'}}});
-  if(path==='/api/orders/first/delivery')return principal==='otherCustomer'?{status:404,data:{}}:ok({delivery:{job_id:'job',status:'searching'}});
+  if(path==='/api/orders/first/delivery')return principal==='otherCustomer'?{status:404,data:{}}:ok({delivery:{job_id:'job',status:'searching',location:null}});
   if(path==='/api/orders/first/delivery-verification')return {status:principal==='otherCustomer'?404:409,data:{}};
   assert.fail('Unexpected route');
  };
