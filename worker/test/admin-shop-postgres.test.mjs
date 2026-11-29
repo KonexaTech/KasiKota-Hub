@@ -6,7 +6,9 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { adminShopManagement } from '../src/admin-shop-management.js';
 const connectionString=process.env.KOTA_LOCK_TEST_DATABASE_URL;
-test('PostgreSQL admin decisions persist, deduplicate concurrently, audit and roll back together', {skip:!connectionString?'BLOCKED: disposable local PostgreSQL fixture not configured':false,timeout:20000},async()=>{
+const required=process.env.KOTA_REQUIRE_POSTGRES_FIXTURE==='true';
+test('PostgreSQL admin decisions persist, deduplicate concurrently, audit and roll back together', {skip:!connectionString&&!required?'BLOCKED: disposable local PostgreSQL fixture not configured':false,timeout:20000},async()=>{
+ assert(connectionString,'Required disposable PostgreSQL fixture is missing');
  const url=new URL(connectionString);
  assert(['127.0.0.1','localhost','[::1]'].includes(url.hostname));assert.equal(url.pathname,'/kota_lock_test');assert.equal(url.search,'','No connection parameter may override the local fixture guard');
  const pool=new Pool({connectionString,max:4,connectionTimeoutMillis:4000});
