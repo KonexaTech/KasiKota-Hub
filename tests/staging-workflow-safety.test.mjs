@@ -1,4 +1,5 @@
 import {runInNewContext} from 'node:vm';
+import {spawnSync} from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -80,4 +81,16 @@ test('private deployment writes only scoped credentials, excludes absent routing
   assert.equal(path,env.SECRET_FILE);assert.equal(options.mode,0o600);
   assert.deepEqual(JSON.parse(raw),routing?.trim()?{DATABASE_URL:env.KOTA_STAGING_DATABASE_URL,KOTA_ROUTING_API_KEY:routing}:{DATABASE_URL:env.KOTA_STAGING_DATABASE_URL});
  }
+});
+
+test('administrator PostgreSQL acceptance is mandatory in its real database job, never silently skipped',()=>{
+ const workflow=read('.github/workflows/neon-ordering.yml'),parts=workflow.split('  checkout-shop-concurrency:');
+ assert.equal(parts.length,2);
+ assert(!parts[0].includes('worker/test/admin-shop-postgres.test.mjs'),'Do not invoke a duplicate without its database');
+ assert(parts[1].includes('worker/test/admin-shop-postgres.test.mjs'),'Keep the actual PostgreSQL test');
+ assert.match(parts[1],/KOTA_REQUIRE_POSTGRES_FIXTURE: 'true'/);
+ const childEnv={...process.env,KOTA_LOCK_TEST_DATABASE_URL:'',KOTA_REQUIRE_POSTGRES_FIXTURE:'true'};delete childEnv.NODE_TEST_CONTEXT;
+ const child=spawnSync(process.execPath,['--test','worker/test/admin-shop-postgres.test.mjs'],{encoding:'utf8',env:childEnv});
+ assert.equal(child.status,1);assert.match(child.stdout+child.stderr,/Required disposable PostgreSQL fixture is missing/);
+ assert.doesNotMatch(child.stdout+child.stderr,/# SKIP/);
 });
