@@ -1,6 +1,7 @@
 import {stagingSourceCredentials} from "./staging-source-credentials.js";
 import {eligibleDeliverySnapshot} from './delivery-source-orders.js';
 import { deliveryDatabaseConnectionString } from './deliveryDb.mjs';
+import {courierLocation} from './delivery-location.js';
 const prefix='kc',source='kota',path='/v1/delivery/jobs';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}});
 const states=['searching','assigned','ready','collected','enroute','delivered','cancelled','failed'];
@@ -17,7 +18,7 @@ async function participant(db,id,subject,ownerOnly){
  return row&&(ownerOnly?row.owner_subject===subject:(row.customer_subject===subject||row.owner_subject===subject||row.admin===true));
 }
 async function tracking(db,id){const row=(await db.query('SELECT COALESCE(s.job_id,d.job_id) AS job_id,COALESCE(s.status,d.intake_status) AS status,s.occurred_at FROM '+prefix+'_orders o LEFT JOIN '+prefix+'_delivery_dispatches d ON d.order_id=o.id LEFT JOIN '+prefix+'_delivery_state s ON s.order_id=o.id WHERE o.id=$1',[id])).rows[0];return {job_id:row?.job_id||null,status:row?.status||'not_requested',occurred_at:row?.occurred_at||null,queued:row?.status==='searching',message:row?.status==='searching'?'Queued: no courier assignment confirmed.':null};}
-export async function deliveryTracking(env,withDb,id,subject){try{return await withDb(env,async db=>await participant(db,id,subject,false)?json({delivery:await tracking(db,id)}):json({error:'Order not found'},404));}catch{return json({error:'Delivery tracking unavailable'},503);}}
+export async function deliveryTracking(env,withDb,id,subject){try{const delivery=await withDb(env,async db=>await participant(db,id,subject,false)?tracking(db,id):null);if(!delivery)return json({error:'Order not found'},404);return json({delivery:{...delivery,location:await courierLocation(env,id,delivery.status)}});}catch{return json({error:'Delivery tracking unavailable'},503);}}
 async function upstreamDiagnostic(response){
  let diagnostic='upstream_http_'+response.status;
  const allowed=new Set(['unauthorized','integration_not_configured','temporarily_unavailable','order_not_eligible','invalid_order_snapshot','invalid_source_config','forbidden']);

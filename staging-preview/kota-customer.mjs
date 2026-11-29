@@ -1,4 +1,5 @@
 import {mountNativeAlerts} from "./native-alerts.mjs";
+import {mountCourierLocation} from "./courier-location.mjs";
 import {mountDeliveryProof} from "./delivery-proof-control.mjs";
 import {captureDeliveryLocation} from "./delivery-location.mjs";
 import { findShops, quoteCents, areas } from "./shop-discovery.mjs";
@@ -111,27 +112,29 @@ const nativeAlerts=mountNativeAlerts({after:$("trackingChecked"),context:async()
   return {mode:"guest",screen:"customer",orderId};
 }});
 const handoverProof=mountDeliveryProof({after:$("trackingChecked"),label:"Show delivery handover code",purpose:"handover",currentOrder:()=>$("orderId").value.trim(),request:id=>api("/orders/"+encodeURIComponent(id)+"/delivery-verification",{method:"POST",body:{}})});
-$("orderId").addEventListener("input",()=>handoverProof.update("",false));
+const courierView=mountCourierLocation({after:$("trackingStatus"),currentOrder:()=>$("orderId").value.trim()});
+$("orderId").addEventListener("input",()=>{handoverProof.update("",false);courierView.clear()});
 async function trackOrder(announce=true){
   const id=$("orderId").value.trim();
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){if(announce)throw Error("Enter a valid order ID to track.");return}
-  if(tracking)return;tracking=true;
+  if(tracking)return;tracking=true;const locationVersion=courierView.snapshot();
   try{
     const response=await api("/orders/"+encodeURIComponent(id));
     const record=response.order;
     if(!record?.status)throw Error("Could not load this order.");
     $("trackingStatus").textContent="Order "+record.order_number+": "+record.status.replaceAll("_"," ")+(record.owner_note?" — "+record.owner_note:"");
     $("trackingChecked").textContent="Updated "+new Date().toLocaleTimeString()+". Checking every 10 seconds while this page is open.";
-    if(record.fulfillment_type!=="delivery")handoverProof.update(id,false);
+    if(record.fulfillment_type!=="delivery"){handoverProof.update(id,false);courierView.clear()}
     if(record.fulfillment_type==="delivery"){
       try{const data=await api("/orders/"+encodeURIComponent(id)+"/delivery");
+        courierView.update(id,data.delivery?.location,locationVersion);
         handoverProof.update(id,deliveryAvailable&&data.delivery?.status==="enroute");
         if(data.delivery?.status&&data.delivery.status!=="not_requested")$("trackingStatus").textContent+=" — Delivery: "+data.delivery.status.replaceAll("_"," ")+(data.delivery.queued?" (queued; no courier assigned)":"");
-      }catch{handoverProof.update(id,false); /* Ordinary order tracking remains available when delivery is disabled. */ }
+      }catch{handoverProof.update(id,false);courierView.clear(); /* Ordinary order tracking remains available when delivery is disabled. */ }
     }
     try{localStorage.setItem(ORDER_KEY,id)}catch{}
     if(announce)jump("trackStep");
-  }catch(e){$("trackingChecked").textContent="Tracking could not update: "+e.message;if(announce)throw e}
+  }catch(e){courierView.clear();$("trackingChecked").textContent="Tracking could not update: "+e.message;if(announce)throw e}
   finally{tracking=false}
 }
 const locationButton=document.createElement("button"),locationStatus=document.createElement("span");
