@@ -385,7 +385,14 @@ bind("saveMenu",async()=>{
   out("Menu saved: "+desired.length+" available items; "+removed+" made unavailable. Existing order history preserved.");
 });
 let deliveryDispatchEnabled=false,deliveryProofEnabled=false;
-const pickupProof=mountDeliveryProof({after:$("orderItems"),label:"Show driver pickup code",purpose:"collection",currentOrder:()=>$("orderId").value.trim(),request:id=>api("/api/owner/orders/"+encodeURIComponent(id)+"/delivery-verification","POST",{})});
+const pickupProof=mountDeliveryProof({after:$("orderItems"),label:"Show driver pickup code",purpose:"collection",currentOrder:()=>$("orderId").value.trim(),automatic:true,request:async id=>{
+ const {delivery}=await api("/api/orders/"+encodeURIComponent(id)+"/delivery");
+ if(!["assigned","ready"].includes(delivery?.status)){
+  const error=Error("Waiting for driver assignment before generating the pickup code. This delivery is still pending.");
+  error.retryable=delivery?.status==="searching";throw error;
+ }
+ return api("/api/owner/orders/"+encodeURIComponent(id)+"/delivery-verification","POST",{});
+}});
 clearOwnerProof=()=>pickupProof.update("",false);
 const deliveryButton=document.createElement("button");
 deliveryButton.type="button";deliveryButton.textContent="Request bicycle delivery";deliveryButton.hidden=true;
@@ -424,7 +431,7 @@ function updateOwnerOrderSelection(){
   next.disabled=!allowed.length;
   $("updateStatus").disabled=!allowed.length;
   $("currentOrderStatus").textContent=selected?
-    "Current saved status: "+selected.status.replaceAll("_"," ")+". "+(allowed.length?"Choose the next step and press Update order.":"This order is finished; no more updates are available."):
+    "Current saved status: "+selected.status.replaceAll("_"," ")+". "+(allowed.length?"Choose the next step and press Update order.":selected.fulfillment_type==="delivery"&&["ready_for_collection","out_for_delivery"].includes(selected.status)?"Delivery is pending. Only verified driver pickup and handover can move or complete this order.":["completed","rejected"].includes(selected.status)?"This order is finished; no more updates are available.":"No owner status update is available. Refresh to check the latest saved status."):
     "Click Refresh orders, then select the customer's order.";
 }
 loadOwnerOrders=async function(announce=true){

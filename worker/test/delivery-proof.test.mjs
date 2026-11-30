@@ -70,3 +70,10 @@ test('guest proof authorization reads test_order only through the application co
  const deniedBridge=()=>assert.fail('Restricted bridge must not read the application-only test_order column');
  assert.equal((await neonApi(req,env,application,deniedBridge)).status,200);assert.equal(appReads,1);
 });
+
+test('unassigned pickup is a pending state, not a broken service or a fabricated code',async t=>{
+ t.mock.method(globalThis,'fetch',async()=>Response.json({error:'invalid_state',pin:'123456'},{status:409}));
+ const r=await deliveryProof(request(),env,db({...row,status:'ready_for_collection'}),id,'fixture-owner','collection');
+ assert.equal(r.status,409);const value=await r.json();
+ assert.match(value.error,/Waiting for the assigned driver/);assert(!JSON.stringify(value).includes('123456'));
+});
