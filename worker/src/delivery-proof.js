@@ -21,7 +21,11 @@ export async function deliveryProof(request,env,withDb,id,subject,purpose){
   const key=await crypto.subtle.importKey('raw',encode(env.DELIVERY_INTAKE_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const signature='v1='+hex(await crypto.subtle.sign('HMAC',key,encode(canonical)));
   const response=await fetch(origin+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{'content-type':'application/json','x-konexa-source':'kota','x-konexa-timestamp':timestamp,'x-konexa-signature':signature,'CF-Access-Client-Id':env.DELIVERY_CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.DELIVERY_CF_ACCESS_CLIENT_SECRET},body:content});
-  if(response.status===409)return json({error:'Verification is not available in this state, or a code was already issued. Ask the delivery administrator to review a lost or expired code.'},409);
+  if(response.status===409){
+   const failure=await response.json().catch(()=>null);
+   if(failure?.error==='invalid_state')return json({error:'Waiting for the assigned driver and the correct pickup or handover stage. No code has been issued.'},409);
+   return json({error:'Verification is not available in this state, or a code was already issued. Ask the delivery administrator to review a lost or expired code.'},409);
+  }
   if(response.status!==200)return json({error:'Delivery verification unavailable; do not guess or reuse a code'},503);
   const result=await response.json();
   if(!result||typeof result.pin!=='string'||!/^\d{6}$/.test(result.pin)||result.purpose!==purpose||result.expires_in!==900)return json({error:'Invalid delivery verification response'},502);

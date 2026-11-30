@@ -59,3 +59,15 @@ test("owner transitions match the backend and prevent unsupported delivery state
    }
  }
 });
+
+test('ready delivery without owner transitions is pending, never described as finished',()=>{
+ const start=app.indexOf('function updateOwnerOrderSelection()'),end=app.indexOf('loadOwnerOrders=async',start);
+ const fn=app.slice(start,end);
+ const elements={orderId:{value:'order'},ownerOrderSelect:{},status:{replaceChildren(){}},updateStatus:{},currentOrderStatus:{}};
+ const context={ownerOrders:[{id:'order',status:'ready_for_collection',fulfillment_type:'delivery'}],$:id=>elements[id],pickupProof:{update(){}},dashboardAccess:true,deliveryProofEnabled:true,deliveryDispatchEnabled:true,deliveryButton:{},nextOwnerStatuses:()=>[],Option:function(text,value){this.text=text;this.value=value;}};
+ vm.createContext(context);vm.runInContext(fn+';updateOwnerOrderSelection();',context);
+ assert.match(elements.currentOrderStatus.textContent,/Delivery is pending/);assert(!elements.currentOrderStatus.textContent.includes('finished'));
+ assert.equal(elements.updateStatus.disabled,true);
+ context.ownerOrders[0].status='completed';vm.runInContext('updateOwnerOrderSelection()',context);
+ assert.match(elements.currentOrderStatus.textContent,/finished/);
+});
