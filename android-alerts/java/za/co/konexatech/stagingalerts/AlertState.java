@@ -18,12 +18,14 @@ final class AlertState {
   static volatile boolean visible = false;
   static String origin(Context c) {
     switch (c.getPackageName()) {
+      case "za.co.kotaconnect.beta":
       case "za.co.kotaconnect.staging": return "https://kota-connect-neon-staging.pages.dev";
+      case "za.co.konexadelivery.beta":
       case "za.co.konexadelivery.staging": return "https://konexa-delivery-private-staging.pages.dev";
       default: throw new SecurityException("Private staging application required");
     }
   }
-  static boolean delivery(Context c) { return c.getPackageName().equals("za.co.konexadelivery.staging"); }
+  static boolean delivery(Context c) { return c.getPackageName().equals("za.co.konexadelivery.staging") || c.getPackageName().equals("za.co.konexadelivery.beta"); }
   private static SecretKey key(Context c) throws Exception {
     String alias=c.getPackageName()+".private.alerts.v1";
     KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);

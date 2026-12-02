@@ -1,0 +1,7 @@
+{
+  "app": "kota",
+  "id": "za.co.kotaconnect.beta",
+  "name": "Kota Connect Beta",
+  "url": "https://kota-connect-neon-staging.pages.dev/neon-customer.html",
+  "certificateSha256": "54f3f0150e03165fd346d0d32390ddca8516223a15201442e37ed7fab4350131"
+}
