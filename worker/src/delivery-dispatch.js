@@ -1,25 +1,17 @@
+import {signedDeliveryIntake,DELIVERY_INTAKE_PATH as path} from './delivery-intake-request.js';
+export {signedDeliveryIntake} from './delivery-intake-request.js';
 import {stagingSourceCredentials} from "./staging-source-credentials.js";
 import {eligibleDeliverySnapshot} from './delivery-source-orders.js';
 import { deliveryDatabaseConnectionString } from './deliveryDb.mjs';
 import {courierLocation} from './delivery-location.js';
-const prefix='kc',source='kota',path='/v1/delivery/jobs';
+const prefix='kc';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}});
 const states=['searching','assigned','ready','collected','enroute','delivered','cancelled','failed'];
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const hex=value=>[...new Uint8Array(value)].map(x=>x.toString(16).padStart(2,'0')).join('');
 function config(env){
  try{env=stagingSourceCredentials(env);}catch{return null;}
  if(env.DELIVERY_DISPATCH_ENABLED!=='true'||env.DELIVERY_SOURCE_LOOKUP_ENABLED!=='true'||typeof env.DELIVERY_LOOKUP_TOKEN!=='string'||new TextEncoder().encode(env.DELIVERY_LOOKUP_TOKEN).length<32||typeof env.DELIVERY_INTAKE_SECRET!=='string'||new TextEncoder().encode(env.DELIVERY_INTAKE_SECRET).length<32||typeof env.DELIVERY_CF_ACCESS_CLIENT_ID!=='string'||!env.DELIVERY_CF_ACCESS_CLIENT_ID||typeof env.DELIVERY_CF_ACCESS_CLIENT_SECRET!=='string'||!env.DELIVERY_CF_ACCESS_CLIENT_SECRET)return null;
  try{const url=new URL(env.DELIVERY_SERVICE_URL);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/')return null;return url.origin;}catch{return null;}
-}
-// Shared by actual dispatch and the mutation-free intake authentication probe.
-export async function signedDeliveryIntake(env,body){
- env=stagingSourceCredentials(env);
- const timestamp=String(Math.floor(Date.now()/1000)),encode=x=>new TextEncoder().encode(x);
- const digest=hex(await crypto.subtle.digest('SHA-256',encode(body))),canonical=['konexa-delivery-v1','POST',path,source,timestamp,digest].join('\n');
- const key=await crypto.subtle.importKey('raw',encode(env.DELIVERY_INTAKE_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- const signature='v1='+hex(await crypto.subtle.sign('HMAC',key,encode(canonical)));
- return {method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{'content-type':'application/json','x-konexa-source':source,'x-konexa-timestamp':timestamp,'x-konexa-signature':signature,'CF-Access-Client-Id':env.DELIVERY_CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.DELIVERY_CF_ACCESS_CLIENT_SECRET},body};
 }
 export function deliveryCapabilities(env){let databaseReady=false;try{deliveryDatabaseConnectionString(env);databaseReady=true;}catch{}return {dispatch_enabled:Boolean(config(env)&&databaseReady)};}
 async function participant(db,id,subject,ownerOnly){

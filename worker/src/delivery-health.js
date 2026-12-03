@@ -1,5 +1,5 @@
 // Read-only, private-staging observability. Caller authorization lives in neon-api.
-import {signedDeliveryIntake} from './delivery-dispatch.js';
+import {signedDeliveryIntake,DELIVERY_INTAKE_PATH} from './delivery-intake-request.js';
 const service='https://konexa-delivery-private-staging.pages.dev';
 const api='https://kota-connect-api-dev.siboniisozulu.workers.dev';
 const unavailable=(diagnostic='configuration')=>Response.json({ok:false,error:'Delivery health unavailable',diagnostic},{status:503,headers:{'cache-control':'no-store'}});
@@ -18,7 +18,7 @@ export async function deliveryHealth(request,env,fetcher=globalThis.fetch){
   if(data.intake_enabled===true&&data.kota_source_configured===true){
    // Authenticated transport with deliberately invalid schema: no order ID means
    // validation must stop before source lookup, job creation or dispatch.
-   const intake=await fetcher(service+'/v1/delivery/jobs',await signedDeliveryIntake(env,'{}'));
+   const intake=await fetcher(service+DELIVERY_INTAKE_PATH,await signedDeliveryIntake(env,'{}'));
    if(intake.status!==400){await intake.body?.cancel();return unavailable('intake_auth_http_'+intake.status);}
    const type=intake.headers.get('content-type')||'';
    const text=await intake.text();
