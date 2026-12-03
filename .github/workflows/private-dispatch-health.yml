@@ -41,12 +41,3 @@ jobs:
           KOTA_TEST_ADMIN_EMAIL: ${{ secrets.KOTA_TEST_ADMIN_EMAIL }}
           KOTA_TEST_ADMIN_PASSWORD: ${{ secrets.KOTA_TEST_ADMIN_PASSWORD }}
         run: node worker/test/private-delivery-health.mjs
-      - name: Retry only the owner-requested existing staging order without creating a new order
-        env:
-          KOTA_CF_ACCESS_CLIENT_ID: ${{ secrets.KOTA_CF_ACCESS_CLIENT_ID }}
-          KOTA_CF_ACCESS_CLIENT_SECRET: ${{ secrets.KOTA_CF_ACCESS_CLIENT_SECRET }}
-          KOTA_TEST_OWNER_EMAIL: ${{ secrets.KOTA_TEST_OWNER_EMAIL }}
-          KOTA_TEST_OWNER_PASSWORD: ${{ secrets.KOTA_TEST_OWNER_PASSWORD }}
-          KOTA_RETRY_EXISTING_ORDER_ID: ab44d705-2172-4a8a-9d1a-c943aa356f36
-          KOTA_RETRY_EXISTING_ORDER_NUMBER: KC-551A1443-867
-        run: node worker/test/private-delivery-health-existing-order.mjs

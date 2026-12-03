@@ -1,12 +1,13 @@
+import {signedDeliveryIntake,DELIVERY_INTAKE_PATH as path} from './delivery-intake-request.js';
+export {signedDeliveryIntake} from './delivery-intake-request.js';
 import {stagingSourceCredentials} from "./staging-source-credentials.js";
 import {eligibleDeliverySnapshot} from './delivery-source-orders.js';
 import { deliveryDatabaseConnectionString } from './deliveryDb.mjs';
 import {courierLocation} from './delivery-location.js';
-const prefix='kc',source='kota',path='/v1/delivery/jobs';
+const prefix='kc';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}});
 const states=['searching','assigned','ready','collected','enroute','delivered','cancelled','failed'];
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const hex=value=>[...new Uint8Array(value)].map(x=>x.toString(16).padStart(2,'0')).join('');
 function config(env){
  try{env=stagingSourceCredentials(env);}catch{return null;}
  if(env.DELIVERY_DISPATCH_ENABLED!=='true'||env.DELIVERY_SOURCE_LOOKUP_ENABLED!=='true'||typeof env.DELIVERY_LOOKUP_TOKEN!=='string'||new TextEncoder().encode(env.DELIVERY_LOOKUP_TOKEN).length<32||typeof env.DELIVERY_INTAKE_SECRET!=='string'||new TextEncoder().encode(env.DELIVERY_INTAKE_SECRET).length<32||typeof env.DELIVERY_CF_ACCESS_CLIENT_ID!=='string'||!env.DELIVERY_CF_ACCESS_CLIENT_ID||typeof env.DELIVERY_CF_ACCESS_CLIENT_SECRET!=='string'||!env.DELIVERY_CF_ACCESS_CLIENT_SECRET)return null;
@@ -39,12 +40,9 @@ export async function dispatchDelivery(env,withDb,id,subject){
  stage='eligibility';
  const eligible=await eligibleDeliverySnapshot(env,withDb,id);if(!eligible.ok)return eligible;
  stage='signing';
- const body=JSON.stringify({version:1,source_order_id:id}),timestamp=String(Math.floor(Date.now()/1000)),encode=x=>new TextEncoder().encode(x);
- const digest=hex(await crypto.subtle.digest('SHA-256',encode(body))),canonical=['konexa-delivery-v1','POST',path,source,timestamp,digest].join('\n');
- const key=await crypto.subtle.importKey('raw',encode(env.DELIVERY_INTAKE_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- const signature='v1='+hex(await crypto.subtle.sign('HMAC',key,encode(canonical)));
+ const init=await signedDeliveryIntake(env,JSON.stringify({version:1,source_order_id:id}));
  stage='upstream_request';
- const response=await fetch(origin+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{'content-type':'application/json','x-konexa-source':source,'x-konexa-timestamp':timestamp,'x-konexa-signature':signature,'CF-Access-Client-Id':env.DELIVERY_CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.DELIVERY_CF_ACCESS_CLIENT_SECRET},body});
+ const response=await fetch(origin+path,init);
  if(![200,201].includes(response.status))return json({error:response.status===409?'Delivery source conflict; review required':'Delivery service unavailable; retry safely',diagnostic:await upstreamDiagnostic(response)},response.status===409?409:503);
  stage='acknowledgement';
  const result=await response.json();if(typeof result?.job_id!=='string'||!uuid.test(result.job_id)||!states.includes(result.status))return json({error:'Invalid delivery acknowledgement; retry safely'},502);

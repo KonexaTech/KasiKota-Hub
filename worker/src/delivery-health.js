@@ -1,4 +1,5 @@
 // Read-only, private-staging observability. Caller authorization lives in neon-api.
+import {signedDeliveryIntake,DELIVERY_INTAKE_PATH} from './delivery-intake-request.js';
 const service='https://konexa-delivery-private-staging.pages.dev';
 const api='https://kota-connect-api-dev.siboniisozulu.workers.dev';
 const unavailable=(diagnostic='configuration')=>Response.json({ok:false,error:'Delivery health unavailable',diagnostic},{status:503,headers:{'cache-control':'no-store'}});
@@ -13,6 +14,17 @@ export async function deliveryHealth(request,env,fetcher=globalThis.fetch){
   }
   const text=await response.text();if(text.length>4096)return unavailable('invalid_response');const data=JSON.parse(text);
   if(data?.ok!==true||data.service!=='konexa-delivery'||data.payments_enabled!==false||data.driver_schema_ready!==true||data.auth_schema_ready!==true||data.status_schema_ready!==true||typeof data.sourceCommit!=='string'||!/^[a-f0-9]{40}$/.test(data.sourceCommit))return unavailable('invalid_readiness');
-  return Response.json({ok:true,delivery_source_commit:data.sourceCommit,payments_enabled:false,...(typeof data.intake_enabled==='boolean'?{intake_enabled:data.intake_enabled}:{}),...(typeof data.kota_source_configured==='boolean'?{kota_source_configured:data.kota_source_configured}:{})},{headers:{'cache-control':'no-store'}});
+  let intakeVerified=false;
+  if(data.intake_enabled===true&&data.kota_source_configured===true){
+   // Authenticated transport with deliberately invalid schema: no order ID means
+   // validation must stop before source lookup, job creation or dispatch.
+   const intake=await fetcher(service+DELIVERY_INTAKE_PATH,await signedDeliveryIntake(env,'{}'));
+   if(intake.status!==400){await intake.body?.cancel();return unavailable('intake_auth_http_'+intake.status);}
+   const type=intake.headers.get('content-type')||'';
+   const text=await intake.text();
+   if(!type.includes('application/json')||text.length>1024||JSON.parse(text)?.error!=='invalid_request')return unavailable('intake_auth_unverified');
+   intakeVerified=true;
+  }
+  return Response.json({ok:true,delivery_source_commit:data.sourceCommit,payments_enabled:false,...(intakeVerified?{intake_auth_verified:true}:{}),...(typeof data.intake_enabled==='boolean'?{intake_enabled:data.intake_enabled}:{}),...(typeof data.kota_source_configured==='boolean'?{kota_source_configured:data.kota_source_configured}:{})},{headers:{'cache-control':'no-store'}});
  }catch{return unavailable('transport_or_invalid_response');}
 }
