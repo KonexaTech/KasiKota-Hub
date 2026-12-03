@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 export function install(project){
   const root=resolve(project),source=dirname(fileURLToPath(import.meta.url));
   const gradle=readFileSync(resolve(root,'app/build.gradle'),'utf8');
-  if(!/applicationId\s+["']za\.co\.(?:kotaconnect|konexadelivery)\.staging["']/.test(gradle))throw Error('Private staging package required');
+  if(!/applicationId\s+["']za\.co\.(?:kotaconnect|konexadelivery)\.(?:staging|beta)["']/.test(gradle))throw Error('Private staging package required');
   const manifestPath=resolve(root,'app/src/main/AndroidManifest.xml');
   let manifest=readFileSync(manifestPath,'utf8');
   const permissions=['POST_NOTIFICATIONS','FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC'];
