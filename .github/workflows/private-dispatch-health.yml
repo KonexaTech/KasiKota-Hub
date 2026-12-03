@@ -1,0 +1,43 @@
+name: Private dispatch health diagnostic
+on:
+  push:
+    branches: ['feature/neon-only-cutover', 'repair/kota-dispatch-diagnostic-20261203']
+    paths: ['.github/workflows/private-dispatch-health.yml', 'worker/test/private-delivery-health*.mjs']
+  pull_request:
+    paths: ['.github/workflows/private-dispatch-health.yml', 'worker/test/private-delivery-health*.mjs']
+permissions:
+  contents: read
+jobs:
+  diagnostic-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test worker/test/private-delivery-health.test.mjs
+  health:
+    needs: diagnostic-tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/neon-only-cutover'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: neon-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test credential and diagnostic boundaries
+        run: node --test worker/test/private-delivery-health.test.mjs
+      - name: Read existing protected staging health without order mutations
+        env:
+          KOTA_CF_ACCESS_CLIENT_ID: ${{ secrets.KOTA_CF_ACCESS_CLIENT_ID }}
+          KOTA_CF_ACCESS_CLIENT_SECRET: ${{ secrets.KOTA_CF_ACCESS_CLIENT_SECRET }}
+          KOTA_TEST_ADMIN_EMAIL: ${{ secrets.KOTA_TEST_ADMIN_EMAIL }}
+          KOTA_TEST_ADMIN_PASSWORD: ${{ secrets.KOTA_TEST_ADMIN_PASSWORD }}
+        run: node worker/test/private-delivery-health.mjs
