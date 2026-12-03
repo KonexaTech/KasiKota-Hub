@@ -11,7 +11,7 @@ export function prepare(root,version,source){
  mkdirSync(resolve(root,'www'),{recursive:true});
  writeFileSync(resolve(root,'www/index.html'),'<!doctype html><html><body>Private beta requires an online staging connection. No offline dispatch or payouts.</body></html>');
  writeFileSync(resolve(root,'capacitor.config.json'),JSON.stringify({appId:config.id,appName:config.name,webDir:'www',server:{androidScheme:'https',url:config.url}},null,2));
- const metadata={application:config.app,packageId:config.id,sourceCommit:source,versionCode:version,minSdk:26,privateUrl:config.url,certificateSha256:config.certificateSha256,signing:'UNSIGNED: local approved beta signing required'};
+ const metadata={application:config.app,packageId:config.id,sourceCommit:source,versionCode:version,minSdk:26,privateUrl:config.url,certificateSha256:config.certificateSha256,icon:config.icon,signing:'UNSIGNED: local approved beta signing required'};
  writeFileSync(resolve(root,'beta-build.json'),JSON.stringify(metadata,null,2)+'\n');
  return metadata;
 }
@@ -24,7 +24,7 @@ export function finalize(root,version){
  gradle=gradle.replace(/versionCode \d+/, 'versionCode '+version).replace(/versionName "[^"]+"/,'versionName "0.1.beta.'+version+'"');writeFileSync(path,gradle);
  const manifest=resolve(root,'app/src/main/AndroidManifest.xml');let xml=readFileSync(manifest,'utf8');
  for(const permission of ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION'])if(!xml.includes('android.permission.'+permission))xml=xml.replace('</manifest>','<uses-permission android:name="android.permission.'+permission+'" />\n</manifest>');
- xml=xml.replaceAll('@mipmap/ic_launcher_round','@drawable/konexa_beta_icon').replaceAll('@mipmap/ic_launcher','@drawable/konexa_beta_icon');writeFileSync(manifest,xml);
+ writeFileSync(manifest,xml);
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const [mode,root,raw]=process.argv.slice(2),version=Number(raw);

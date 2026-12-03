@@ -23,7 +23,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Verify beta contract and original native controls
-        run: node --test tests/beta-android.test.mjs tests/native-alerts.test.mjs
+        run: node --test tests/beta-android.test.mjs tests/beta-branding.test.mjs tests/native-alerts.test.mjs
       - name: Prepare isolated unsigned wrapper
         run: |
           node scripts/prepare-beta-wrapper.mjs prepare "$RUNNER_TEMP/beta-wrapper" "$GITHUB_RUN_NUMBER"
@@ -35,17 +35,8 @@ jobs:
           npx --no-install cap sync android
           cd "$GITHUB_WORKSPACE"
           node scripts/prepare-beta-wrapper.mjs finalize "$RUNNER_TEMP/beta-wrapper/android" "$GITHUB_RUN_NUMBER"
-      - name: Preserve approved application branding
-        run: |
-          mkdir -p "$RUNNER_TEMP/beta-wrapper/android/app/src/main/res/drawable-nodpi"
-          ICON="$RUNNER_TEMP/beta-wrapper/android/app/src/main/res/drawable-nodpi/konexa_beta_icon.png"
-          if test -f web/icon.svg; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends librsvg2-bin
-            rsvg-convert -w 192 -h 192 web/icon.svg -o "$ICON"
-          else
-            cp icon-512.png "$ICON"
-          fi
+      - name: Verify and install approved launcher, adaptive and splash artwork
+        run: node scripts/prepare-beta-branding.mjs "$RUNNER_TEMP/beta-wrapper/android"
       - name: Compile complete unsigned release APK
         working-directory: ${{ runner.temp }}/beta-wrapper/android
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon --max-workers=2

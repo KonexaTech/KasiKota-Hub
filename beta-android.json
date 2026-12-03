@@ -3,5 +3,11 @@
   "id": "za.co.kotaconnect.beta",
   "name": "Kota Connect Beta",
   "url": "https://kota-connect-neon-staging.pages.dev/neon-customer.html",
-  "certificateSha256": "54f3f0150e03165fd346d0d32390ddca8516223a15201442e37ed7fab4350131"
+  "certificateSha256": "54f3f0150e03165fd346d0d32390ddca8516223a15201442e37ed7fab4350131",
+  "icon": {
+    "path": "icon-512.png",
+    "sha256": "67f8eca9faba141070a88fe72a926e182819c6360ed2be9a74fbf5aa3d7fd65c",
+    "background": "#075c38",
+    "approval": "Existing official Kota icon retained without modification."
+  }
 }
