@@ -7,11 +7,12 @@ export const config=JSON.parse(readFileSync(new URL('../beta-android.json',impor
 const allowed={kota:['za.co.kotaconnect.beta','https://kota-connect-neon-staging.pages.dev/neon-customer.html'],delivery:['za.co.konexadelivery.beta','https://konexa-delivery-private-staging.pages.dev/']};
 export function prepare(root,version,source){
  const expected=allowed[config.app];
+ if(config.accessGateway!=='siboniisozulu.cloudflareaccess.com')throw Error('Unapproved private Access gateway');
  if(!expected||config.id!==expected[0]||config.url!==expected[1]||!/^[a-f0-9]{64}$/.test(config.certificateSha256)||!Number.isSafeInteger(version)||version<1||version>2100000000||!/^[a-f0-9]{40}$/.test(source))throw Error('Invalid isolated beta build');
  mkdirSync(resolve(root,'www'),{recursive:true});
  writeFileSync(resolve(root,'www/index.html'),'<!doctype html><html><body>Private beta requires an online staging connection. No offline dispatch or payouts.</body></html>');
- writeFileSync(resolve(root,'capacitor.config.json'),JSON.stringify({appId:config.id,appName:config.name,webDir:'www',server:{androidScheme:'https',url:config.url}},null,2));
- const metadata={application:config.app,packageId:config.id,sourceCommit:source,versionCode:version,minSdk:26,privateUrl:config.url,certificateSha256:config.certificateSha256,icon:config.icon,signing:'UNSIGNED: local approved beta signing required'};
+ writeFileSync(resolve(root,'capacitor.config.json'),JSON.stringify({appId:config.id,appName:config.name,webDir:'www',server:{androidScheme:'https',url:config.url,allowNavigation:[config.accessGateway]}},null,2));
+ const metadata={application:config.app,packageId:config.id,sourceCommit:source,versionCode:version,minSdk:26,privateUrl:config.url,certificateSha256:config.certificateSha256,icon:config.icon,accessGateway:config.accessGateway,signing:'UNSIGNED: local approved beta signing required'};
  writeFileSync(resolve(root,'beta-build.json'),JSON.stringify(metadata,null,2)+'\n');
  return metadata;
 }
