@@ -100,3 +100,10 @@ test("kota lookup fails closed when quote schema/DB access unavailable", async (
 });
 
 test("preparing food is not merchant-ready for dispatch",async()=>{const r=await call({...valid(),status:"preparing"});assert.equal(r.response.status,409);});
+
+test('shop name and address come only from bounded approved shop data at the quoted pickup',async()=>{
+ const row={...valid(),shop_name:' Verified shop ',pickup_address:' 12 Example Road ',current_pickup_lat:valid().pickup_lat,current_pickup_lon:valid().pickup_lon};
+ const full=await call(row);assert.equal(full.body.delivery.shop_name,'Verified shop');assert.equal(full.body.delivery.pickup_address,'12 Example Road');
+ const moved=await call({...row,current_pickup_lat:-26});assert.equal(moved.body.delivery.shop_name,'Verified shop');assert.equal('pickup_address' in moved.body.delivery,false);
+ const invalid=await call({...row,shop_name:'bad\nname',pickup_address:'x'.repeat(301)});assert.equal('shop_name' in invalid.body.delivery,false);assert.equal('pickup_address' in invalid.body.delivery,false);
+});

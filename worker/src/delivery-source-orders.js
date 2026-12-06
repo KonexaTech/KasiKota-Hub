@@ -71,7 +71,8 @@ export async function eligibleDeliverySnapshot(env, withDb, orderId, now = Date.
   try {
     const row = await withDb(env, async db => (await db.query(
       `SELECT o.id,o.customer_subject,s.owner_subject,o.fulfillment_type,o.status,
-        o.delivery_cents,s.approved,
+        o.delivery_cents,s.approved,s.name AS shop_name,s.address AS pickup_address,
+        s.pickup_lat AS current_pickup_lat,s.pickup_lon AS current_pickup_lon,
         q.pickup_lat,q.pickup_lon,q.dropoff_lat,q.dropoff_lon,
         q.route_distance_m,q.weight_grams,q.currency,q.fee_cents,q.payout_cents,
         q.payment_verified,q.cash_on_delivery_approved,q.dispatch_ready,
@@ -96,7 +97,9 @@ export async function eligibleDeliverySnapshot(env, withDb, orderId, now = Date.
       dropoff_lat: row.dropoff_lat, dropoff_lon: row.dropoff_lon,
       route_distance_m: row.route_distance_m, weight_grams: row.weight_grams,
       required_vehicle: vehicle, fee_cents: row.fee_cents,
-      payout_cents: row.payout_cents
+      payout_cents: row.payout_cents,
+      ...(typeof row.shop_name==='string'&&row.shop_name.trim()&&row.shop_name.length<=160&&!/[\x00-\x1f\x7f]/.test(row.shop_name)?{shop_name:row.shop_name.trim()}:{}),
+      ...(row.current_pickup_lat===row.pickup_lat&&row.current_pickup_lon===row.pickup_lon&&typeof row.pickup_address==='string'&&row.pickup_address.trim()&&row.pickup_address.length<=300&&!/[\x00-\x1f\x7f]/.test(row.pickup_address)?{pickup_address:row.pickup_address.trim()}:{})
     } });
   } catch {
     // Schema missing, RLS denies access, database is offline, or invalid config:
