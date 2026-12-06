@@ -37,3 +37,20 @@ test("bridge grants are column-scoped and cannot read customer PII or unrelated 
  assert.ok(!bridgeGrants.includes("GRANT SELECT ON public.kc_shops"));
  assert.ok(!bridgeGrants.includes("GRANT SELECT ON public.kc_admins"));
 });
+
+test('optional display grants add only shop pickup context to the restricted bridge',async()=>{
+ const {deliveryFixture}=await import('./delivery-fixture.mjs');
+ const f=await deliveryFixture(),role=f.schema+'_display';
+ try{
+  await f.db.exec(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS; GRANT USAGE ON SCHEMA ${f.schema} TO ${role}; GRANT SELECT(id,owner_subject,approved) ON kc_shops TO ${role}; SET ROLE ${role}`);
+  await assert.rejects(f.db.query('SELECT name,address,pickup_lat,pickup_lon FROM kc_shops'),e=>e.code==='42501');
+  await f.db.exec('RESET ROLE');
+  const sql=readFileSync(new URL('../../docs/release/delivery-display-grants.sql',import.meta.url),'utf8');
+  await f.db.exec(sql.replaceAll('public.',f.schema+'.').replaceAll('kc_delivery_bridge',role));
+  await f.db.exec('SET ROLE '+role);
+  const rows=(await f.db.query('SELECT name,address,pickup_lat,pickup_lon FROM kc_shops')).rows;
+  assert.equal(rows[0].name,'TEST delivery');assert.equal(rows[0].pickup_lat,null);
+  await assert.rejects(f.db.query('SELECT customer_phone FROM kc_orders'),e=>e.code==='42501');
+  await assert.rejects(f.db.query("UPDATE kc_shops SET name='forbidden'"),e=>e.code==='42501');
+ }finally{await f.db.exec('RESET ROLE');await f.close();}
+});
