@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {deliveryFixture} from './delivery-fixture.mjs';
 import {neonApi} from '../src/neon-api.js';
 test('restricted-role GPS checkout persists trusted R15/R10 snapshots, preserves guest retries and rejects changed destinations',async t=>{
- const f=await deliveryFixture(),role=f.schema+'_checkout',menu=randomUUID();
+ const f=await deliveryFixture({gpsInputs:false}),role=f.schema+'_checkout',menu=randomUUID();
  try{
   await f.db.exec(await readFile(new URL('../../docs/release/delivery-input-storage.PROPOSED.sql',import.meta.url),'utf8'));
   await f.db.exec('CREATE SCHEMA IF NOT EXISTS neon_auth; CREATE TABLE IF NOT EXISTS neon_auth."user"(id text,"emailVerified" boolean,banned boolean,"banExpires" timestamptz)');

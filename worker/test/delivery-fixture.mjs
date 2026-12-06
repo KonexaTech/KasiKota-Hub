@@ -1,8 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { postgresFixture } from './postgres-fixture.mjs';
 export const orderId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',jobId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-export async function deliveryFixture(){
+export async function deliveryFixture({gpsInputs=true}={}){
  const fixture=await postgresFixture(),db=fixture.db;
+ // Match the reviewed GPS-input schema in this disposable fixture only.
+ // Historical coordinates remain NULL; no hosted migration runs here.
+ if(gpsInputs)await db.exec(await readFile(new URL('../../docs/release/delivery-input-storage.PROPOSED.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../../docs/release/delivery-source-quote-schema.PROPOSED.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../../docs/release/delivery-callback-schema.PROPOSED.sql',import.meta.url),'utf8'));
  await db.query("INSERT INTO kc_shops(id,owner_subject,name,area,approved) VALUES($1,'owner','TEST delivery','TEST',true)",['cccccccc-cccc-4ccc-8ccc-cccccccccccc']);

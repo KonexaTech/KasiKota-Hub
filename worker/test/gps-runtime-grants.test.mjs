@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {deliveryFixture,orderId} from './delivery-fixture.mjs';
 test('GPS weight snapshots reproduce restricted-role failure and need only one extra INSERT-column grant',async()=>{
- const f=await deliveryFixture(),role=f.schema+'_runtime';try{
+ const f=await deliveryFixture({gpsInputs:false}),role=f.schema+'_runtime';try{
   await f.db.exec('ALTER TABLE kc_order_items ADD COLUMN unit_weight_grams integer');
   const menu=randomUUID();await f.db.query("INSERT INTO kc_menu_items(id,shop_id,name,price_cents) SELECT $1,shop_id,'TEST weight',100 FROM kc_orders WHERE id=$2",[menu,orderId]);
   await f.db.exec(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS;
